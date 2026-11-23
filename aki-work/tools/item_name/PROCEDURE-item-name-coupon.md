@@ -16,8 +16,8 @@
 
 | ファイル | 役割 |
 |---|---|
-| `items/item_name/normal-item.csv` | 編集対象（RMSの商品CSV・cp932・14列・5,209行） |
-| `items/02.AKI単価設定.xlsx`（シート `価格表`） | 差し替え値の参照元 |
+| `tools/item_name/normal-item.csv` | 編集対象（RMSの商品CSV・cp932・9列・5,193行） |
+| `tools/item_name/02.AKI単価設定.xlsx`（シート `価格表`） | 差し替え値の参照元 |
 
 参照するセル・列
 
@@ -79,8 +79,8 @@ python3 script/edit-item-name-coupon.py --dry-run
 python3 script/edit-item-name-coupon.py
 ```
 
-- 出力: `items/item_name/normal-item_namefix-YYYYMMDD-HHMMSS.csv`
-- レポート: `items/item_name/report-item-name-coupon-YYYYMMDD-HHMMSS.csv`
+- 出力: `tools/item_name/normal-item_namefix-YYYYMMDD-HHMMSS.csv`
+- レポート: `tools/item_name/report-item-name-coupon-YYYYMMDD-HHMMSS.csv`
 - どちらも `normal-item.csv` と同じフォルダに作成されます
 
 ### Step 3. 結果確認
@@ -108,8 +108,8 @@ python3 script/edit-item-name-coupon.py --in-place
 
 | ファイル | 内容 |
 |---|---|
-| `items/item_name/normal-item_namefix-<日時>.csv` | 商品名だけ差し替えたCSV（元と同一形式） |
-| `items/item_name/report-item-name-coupon-<日時>.csv` | 1商品=1行の変更レポート |
+| `tools/item_name/normal-item_namefix-<日時>.csv` | 商品名だけ差し替えたCSV（元と同一形式） |
+| `tools/item_name/report-item-name-coupon-<日時>.csv` | 1商品=1行の変更レポート |
 
 レポート列：行番号 / 商品管理番号 / 商品番号 / シート行 / 旧日付・ラベル / 旧単価 / 旧OFF /
 新日付 / 新単価 / 新OFF / 区分 / 元byte / 新byte / 切詰め / 商品名(変更前) / 商品名(変更後)
@@ -118,10 +118,10 @@ python3 script/edit-item-name-coupon.py --in-place
 
 | オプション | 既定 | 説明 |
 |---|---|---|
-| `--csv` | `items/item_name/normal-item.csv` | 対象CSV |
+| `--csv` | `tools/item_name/normal-item.csv` | 対象CSV |
 | `--out` | `<対象CSV名>_namefix-<日時>.csv` | 出力CSV（既定は対象CSVと同じフォルダ） |
 | `--report` | `report-item-name-coupon-<日時>.csv` | レポート（既定は対象CSVと同じフォルダ） |
-| `--xlsx` | `items/02.AKI単価設定.xlsx` | 単価表 |
+| `--xlsx` | `tools/item_name/02.AKI単価設定.xlsx` | 単価表 |
 | `--sheet` | `価格表` | シート名 |
 | `--date-cell` | `F2` | 日付セル |
 | `--off-cell` | `F4` | OFF率セル |
