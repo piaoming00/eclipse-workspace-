@@ -49,8 +49,10 @@ from openpyxl.utils.datetime import from_excel
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DEFAULT_CSV = ROOT / "items" / "item_name" / "normal-item.csv"
-DEFAULT_XLSX = ROOT / "items" / "02.AKI単価設定.xlsx"
+DEFAULT_CSV = ROOT / "tools" / "item_name" / "normal-item.csv"
+FALLBACK_CSV = ROOT / "items" / "item_name" / "normal-item.csv"  # 旧配置
+DEFAULT_XLSX = ROOT / "tools" / "item_name" / "02.AKI単価設定.xlsx"
+FALLBACK_XLSX = ROOT / "items" / "02.AKI単価設定.xlsx"  # 旧配置
 DEFAULT_SHEET = "価格表"
 DEFAULT_DATE_CELL = "F2"
 DEFAULT_OFF_CELL = "F4"
@@ -414,6 +416,12 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="書き出しせず結果だけ表示")
     args = ap.parse_args()
 
+    if not args.csv.exists() and FALLBACK_CSV.exists():
+        print(f"[WARN] {args.csv} が無いため {FALLBACK_CSV} を使用します", file=sys.stderr)
+        args.csv = FALLBACK_CSV
+    if not args.xlsx.exists() and FALLBACK_XLSX.exists():
+        print(f"[WARN] {args.xlsx} が無いため {FALLBACK_XLSX} を使用します", file=sys.stderr)
+        args.xlsx = FALLBACK_XLSX
     for p in (args.csv, args.xlsx):
         if not p.exists():
             print(f"[ERROR] 見つかりません: {p}", file=sys.stderr)
