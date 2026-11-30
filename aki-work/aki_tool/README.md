@@ -131,8 +131,23 @@ COCOMOMO のカテゴリ割当を AKI に展開（カテゴリ変換）した結
 - 展開例（`sa10886`）
 - 対応表に無く除外したカテゴリ
 - レポート（区分で絞り込み・検索・CSVダウンロード）
-- 問題が無ければ **item-cat_aki.csv に適用**
+- **適用対象の商品を選択**（チェックボックス・商品番号で絞り込み・表示中を全選択）
+- 問題が無ければ **item-cat_aki.csv に適用**（全商品・ファイル上書き）
+- **選択をAPIで適用**：チェックした商品だけを対象に実行
+  1. **CategoryAPI 2.0**（`GET /categories/shop-category-trees/category-set-ids/0`）で対象カテゴリIDの存在を確認
+  2. **`category.shop-categories.update`**（`PUT/POST /categories/shop-categories/{categoryId}`、body に `categorySetId` / `title` / `items[]`）でカテゴリ単位に商品割当を更新
+  3. 更新できない場合は選択分のカテゴリCSV（`category/item-cat_selected-*.csv`）を保存
+  - そのCSVを RMS の「カテゴリ一括登録」からアップロードしてください
 - 保存先フォルダを指定している場合は、ダウンロードボタンでそのフォルダへ直接保存
+
+## データファイルの自動検出
+
+`category/` に既定ファイル名が無い場合は、日付付きの最新ファイルを自動で使います。
+
+| 既定 | 代替（最新） |
+|---|---|
+| `category/item-cat_aki.csv` | `category/item-cat-*.csv`（例: `item-cat-20261130.csv`） |
+| `category/item-cat_cocomomo.csv` | `category/item-cat_cocomomo-*.csv` |
 
 ## 適用時の安全策
 

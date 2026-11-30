@@ -111,4 +111,4 @@ serviceSecret	SP351280_pCzHgcO8GnpPYTiL
 商品編集で、
 商品名クーポン表記 差し替え（API）以外に商品価格を編集をAPIで更新する、商品価格は02.AKI単価設定.xlsxのK列、
 
-
+CategoryAPI 2.0

@@ -662,14 +662,37 @@ def fetch_item_categories(force=False, shop="aki-select"):
 _cache = {"key": None, "data": None}
 
 
+def _latest_match(patterns):
+    """CAT_DIR 内のパターンに一致する最新ファイルを返す（無ければ None）。"""
+    if not CAT_DIR.is_dir():
+        return None
+    best = None
+    for pat in patterns:
+        for p in CAT_DIR.glob(pat):
+            if not p.is_file() or p.name.startswith("."):
+                continue
+            if best is None or p.stat().st_mtime > best.stat().st_mtime:
+                best = p
+    return best
+
+
+def resolve_data_file(preferred, patterns):
+    """既定ファイル名が無ければ、日付付きの最新ファイルを探す。"""
+    if preferred.exists():
+        return preferred
+    return _latest_match(patterns)
+
+
 def _mtimes():
     key = []
-    for p in (MAPPING, AKI, COCO):
+    aki_p = resolve_data_file(AKI, ["item-cat-*.csv", "item-cat_aki*.csv"])
+    coco_p = resolve_data_file(COCO, ["item-cat_cocomomo*.csv"])
+    for p in (MAPPING, aki_p, coco_p):
         try:
             st = p.stat()
             key.append((p.name, st.st_mtime_ns, st.st_size))
-        except OSError:
-            key.append((p.name, 0, 0))
+        except (OSError, AttributeError):
+            key.append((getattr(p, "name", ""), 0, 0))
     return tuple(key)
 
 
@@ -717,18 +740,20 @@ def get_data(force=False):
                 "encoding": aki_enc,
                 "loaded_at": up_aki["loaded_at"],
             }
-        elif AKI.exists():
-            aki_all, aki_enc = S.read_csv_auto(AKI)
-            aki_source = {
-                "type": "file",
-                "name": AKI.name,
-                "path": rel(AKI),
-                "encoding": aki_enc,
-                "loaded_at": None,
-            }
         else:
-            aki_all, aki_enc = None, ""
-            aki_source = {"type": "missing", "name": "", "path": rel(AKI), "encoding": "", "loaded_at": None}
+            aki_file = resolve_data_file(AKI, ["item-cat-*.csv", "item-cat_aki*.csv"])
+            if aki_file is not None:
+                aki_all, aki_enc = S.read_csv_auto(aki_file)
+                aki_source = {
+                    "type": "file",
+                    "name": aki_file.name,
+                    "path": rel(aki_file),
+                    "encoding": aki_enc,
+                    "loaded_at": None,
+                }
+            else:
+                aki_all, aki_enc = None, ""
+                aki_source = {"type": "missing", "name": "", "path": rel(AKI), "encoding": "", "loaded_at": None}
 
         if up_coco:
             coco_all, coco_enc = up_coco["rows"], up_coco["encoding"]
@@ -739,18 +764,20 @@ def get_data(force=False):
                 "encoding": coco_enc,
                 "loaded_at": up_coco["loaded_at"],
             }
-        elif COCO.exists():
-            coco_all, coco_enc = S.read_csv_auto(COCO)
-            coco_source = {
-                "type": "file",
-                "name": COCO.name,
-                "path": rel(COCO),
-                "encoding": coco_enc,
-                "loaded_at": None,
-            }
         else:
-            coco_all, coco_enc = None, ""
-            coco_source = {"type": "missing", "name": "", "path": rel(COCO), "encoding": "", "loaded_at": None}
+            coco_file = resolve_data_file(COCO, ["item-cat_cocomomo*.csv"])
+            if coco_file is not None:
+                coco_all, coco_enc = S.read_csv_auto(coco_file)
+                coco_source = {
+                    "type": "file",
+                    "name": coco_file.name,
+                    "path": rel(coco_file),
+                    "encoding": coco_enc,
+                    "loaded_at": None,
+                }
+            else:
+                coco_all, coco_enc = None, ""
+                coco_source = {"type": "missing", "name": "", "path": rel(COCO), "encoding": "", "loaded_at": None}
 
         header = aki_all[0] if aki_all else [
             "コントロールカラム", "商品管理番号（商品URL）", "商品名", "表示先カテゴリ", "優先度", "URL", "1ページ複数形式",
@@ -1601,17 +1628,23 @@ def _rms_item_update(manage_number, title):
     return _rms_items_patch(manage_number, {"title": str(title)})
 
 
-def apply_item_edit():
-    """差し替え結果を RMS API で aki-select に適用する。"""
+def apply_item_edit(manages=None):
+    """差し替え結果を RMS API で aki-select に適用する。
+
+    manages: 適用対象の商品管理番号リスト（None なら変更対象すべて）
+    """
     with ITEM_EDIT_JOB_LOCK:
         results = list(ITEM_EDIT_JOB["results"])
     if not results:
         raise ApiError(400, "まだ実行結果がありません。先に「実行」してください。")
 
     changed = [r for r in results if r["status"] in ("更新", "追加")]
+    if manages is not None:
+        wanted = {str(m).strip().lower() for m in manages if str(m).strip()}
+        changed = [r for r in changed if str(r["manage"]).lower() in wanted]
     if not changed:
         return {"ok": True, "applied": 0, "total": 0, "failed": 0, "failed_samples": [],
-                "message": "変更がありません（差し替え後の商品名が現在と同一です）。"}
+                "message": "変更がありません（選択された商品に変更はありません）。"}
 
     # 1件だけ試して、APIが商品更新に対応しているか確認する
     try:
@@ -1643,65 +1676,245 @@ def apply_item_edit():
 
 
 def _rms_item_category_update(manage_number, categories):
-    """商品のカテゴリ割当を更新する。
+    """items.patch で商品のカテゴリ割当を更新する（1商品）。
 
-    items.patch（ItemAPI 2.0）にはカテゴリ割当のフィールドが存在しないため、
-    API では更新できない。カテゴリ一括登録CSVを RMS にアップロードする必要がある。
+    ※ RMS の items.patch / items.upsert にはカテゴリ割当の項目が存在しない。
+      送ると IE0002（Unrecognized field "categories"）が返る。
+      将来APIが対応した場合にそのまま動くよう、項目名は categories で送る。
     """
-    raise ApiError(
-        400,
-        "商品カテゴリの割当は items.patch（商品部分更新API）では更新できません。"
-        "カテゴリは RMS の「カテゴリ一括登録」でのみ更新可能です。"
-        "展開結果CSV（item-cat.csv）をダウンロードして RMS からアップロードしてください。",
-    )
+    body = {
+        "categories": [
+            {"categoryId": int(c["categoryId"]), "priority": int(c["priority"])}
+            for c in categories
+        ]
+    }
+    return _rms_items_patch(manage_number, body)
 
 
-def apply_item_cat_api(force=False):
-    """展開結果（item-cat のカテゴリ割当）を RMS API で aki-select に適用する。"""
+def _write_item_cat_csv(rows, filename):
+    """item-cat CSV（cp932 / CRLF）を CAT_DIR に保存し、絶対パスを返す。"""
+    CAT_DIR.mkdir(parents=True, exist_ok=True)
+    target = CAT_DIR / filename
+    body = csv_shiftjis_bytes([ITEM_CAT_HEADER] + rows)
+    tmp = CAT_DIR / (".%s.tmp" % filename)
+    try:
+        with open(str(tmp), "wb") as f:
+            f.write(body)
+        os.replace(str(tmp), str(target))
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+    return target
+
+
+def _rms_category_items_update(category_id, category_set_id, title, items):
+    """CategoryAPI 2.0 の category.shop-categories.update で
+    店舗カテゴリの商品割当を更新する。
+
+    エンドポインド: PUT /es/2.0/categories/shop-categories/{categoryId}
+    （PUT が 405 の場合は POST も試す）
+
+    items: [{"itemUrl": 商品管理番号, "displaySequence": 優先度}] のリスト
+    """
+    service_secret, license_key, expires = load_rakuten_credentials("aki-select")
+    if not service_secret or not license_key:
+        raise ApiError(
+            400,
+            "楽天APIの認証情報が設定されていません。%s に serviceSecret / licenseKey を設定してください。"
+            % rel(CREDENTIALS),
+        )
+    token = base64.b64encode(
+        (service_secret + ":" + license_key).encode("utf-8")
+    ).decode("ascii")
+    headers = {
+        "Authorization": "ESA " + token,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "aki-tool/1.0",
+    }
+    body = {
+        "categorySetId": str(category_set_id),
+        "title": title,
+        "items": items,
+    }
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    base = "https://api.rms.rakuten.co.jp/es/2.0/categories/shop-categories/%s" % category_id
+
+    last_err = None
+    for method, url in (("PUT", base), ("POST", base)):
+        for attempt in range(2):
+            request = urllib.request.Request(url, headers=headers, method=method, data=payload)
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    raw = response.read()
+                    status = getattr(response, "status", 200)
+                if not raw.strip():
+                    return {"status": status, "body": None, "method": method}
+                try:
+                    return {"status": status, "body": json.loads(raw.decode("utf-8")), "method": method}
+                except (UnicodeDecodeError, ValueError):
+                    return {"status": status, "body": None, "method": method}
+            except urllib.error.HTTPError as e:
+                raw = e.read(4096)
+                if e.code == 429 and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                message = _api_error_text(raw, e.code)
+                if e.code == 405:
+                    message = "%s は許可されていません（405 Method Not Allowed）" % method
+                elif e.code == 401:
+                    message = "認証に失敗しました"
+                elif e.code == 403:
+                    message = "APIの利用権限がありません"
+                last_err = ApiError(400 if e.code < 500 else 502, message)
+                break
+            except Exception as e:  # noqa: BLE001
+                last_err = ApiError(502, "楽天APIに接続できません: %s" % e)
+                break
+    raise last_err or ApiError(502, "CategoryAPI から応答がありませんでした。")
+
+
+def _category_api_verify(category_ids):
+    """CategoryAPI 2.0 のショップカテゴリツリーで、対象カテゴリIDの存在を確認する。
+
+    GET /es/2.0/categories/shop-category-trees/category-set-ids/0
+    戻り値: (ok_ids, missing_ids, tree_count)
+    """
+    try:
+        tree = fetch_categories(force=True, shop="aki-select")
+    except ApiError as e:
+        raise ApiError(400, "CategoryAPI 2.0 でカテゴリツリーを取得できませんでした: %s" % e.message)
+
+    known = {c["id"] for c in tree["categories"]}
+    ok, missing = [], []
+    for cid in category_ids:
+        (ok if cid in known else missing).append(cid)
+    return ok, missing, tree["count"], {c["id"]: c for c in tree["categories"]}
+
+
+def apply_item_cat_api(manages=None, force=False):
+    """展開結果（item-cat のカテゴリ割当）を選択した商品だけ適用する。
+
+    1) CategoryAPI 2.0 で AKI 店舗のカテゴリツリーを取得し、対象カテゴリIDの存在を確認
+    2) items.patch で商品ごとにカテゴリ割当を更新（APIが対応していれば）
+    3) APIがカテゴリ非対応（IE0002）の場合は、選択分のカテゴリCSVを
+       category/ に保存して、そのパスを返す
+    """
     data = get_data(force=True)
     payload, out_rows, _report = run_expand(data)
     if not payload["validation"]["ok"] and not force:
         raise ApiError(400, "検証NGのため適用を中止しました。プレビューで確認してください。")
 
+    wanted = None
+    if manages is not None:
+        wanted = {str(m).strip().lower() for m in manages if str(m).strip()}
+        if not wanted:
+            raise ApiError(400, "適用する商品を選択してください。")
+
     by_item = defaultdict(list)
+    rows_by_item = defaultdict(list)
     for row in out_rows[1:]:
         if len(row) < 6:
             continue
         manage = row[1]
+        if wanted is not None and str(manage).lower() not in wanted:
+            continue
         shop, code = S.parse_url(row[5])
         if shop == "aki-select" and code:
             by_item[manage].append({"categoryId": code, "priority": row[4]})
+            rows_by_item[manage].append(row)
 
     if not by_item:
         raise ApiError(400, "適用するカテゴリ割当がありません。")
 
-    # 1件だけ試して、APIが商品更新に対応しているか確認する
-    first_manage = next(iter(by_item))
-    try:
-        _rms_item_category_update(first_manage, by_item[first_manage])
-    except ApiError as e:
-        raise ApiError(
-            400,
-            "RMS APIで商品カテゴリを適用できませんでした。このライセンスが商品検索のみ対応の場合は、"
-            "展開結果CSVをダウンロードしてRMSのカテゴリ一括登録からアップロードしてください。（%s）" % e.message,
-        )
+    # --- 1) CategoryAPI 2.0 で対象カテゴリIDの存在を確認 ---
+    category_ids = sorted({c["categoryId"] for cats in by_item.values() for c in cats})
+    ok_ids, missing_ids, tree_count, tree_by_id = _category_api_verify(category_ids)
 
-    ok, failed = 0, []
+    # --- 2) category.shop-categories.update でカテゴリ単位に商品割当を更新 ---
+    by_category = defaultdict(list)
     for manage, cats in by_item.items():
-        try:
-            _rms_item_category_update(manage, cats)
-            ok += 1
-        except ApiError as e:
-            failed.append({"manage": manage, "error": e.message})
-        time.sleep(0.2)
+        seen_ids = set()
+        for c in cats:
+            if c["categoryId"] in seen_ids:
+                continue
+            seen_ids.add(c["categoryId"])
+            by_category[c["categoryId"]].append(
+                {"itemUrl": manage, "displaySequence": int(c["priority"])}
+            )
+
+    api_err = None
+    first_cat = next(iter(by_category))
+    try:
+        first_info = tree_by_id.get(first_cat) or {}
+        _rms_category_items_update(
+            first_cat, "0", first_info.get("name") or "", by_category[first_cat]
+        )
+    except ApiError as e:
+        api_err = e.message
+
+    if api_err is None:
+        ok, failed = 0, []
+        for cat_id, items in by_category.items():
+            if cat_id == first_cat:
+                ok += 1
+                continue
+            try:
+                info = tree_by_id.get(cat_id) or {}
+                _rms_category_items_update(cat_id, "0", info.get("name") or "", items)
+                ok += 1
+            except ApiError as e:
+                failed.append({"categoryId": cat_id, "error": e.message})
+            time.sleep(0.2)
+        return {
+            "ok": True,
+            "api_supported": True,
+            "applied": ok,
+            "failed": len(failed),
+            "failed_samples": failed[:5],
+            "total": len(by_category),
+            "items": len(by_item),
+            "category_ok": len(ok_ids),
+            "category_missing": missing_ids,
+            "tree_count": tree_count,
+            "message": "category.shop-categories.update で適用しました: %dカテゴリ（失敗 %dカテゴリ）"
+            % (ok, len(failed)),
+        }
+
+    # --- 3) CategoryAPI の update が使えない → 選択分CSVを保存 ---
+    selected_rows = []
+    for manage in by_item:
+        selected_rows.extend(rows_by_item[manage])
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = _write_item_cat_csv(selected_rows, "item-cat_selected-%s.csv" % stamp)
+
+    verify_note = "CategoryAPI 2.0 存在確認: %d/%d カテゴリ OK" % (len(ok_ids), len(category_ids))
+    if missing_ids:
+        verify_note += "・未作成 %d件（%s）" % (
+            len(missing_ids), ", ".join(missing_ids[:5])
+        )
 
     return {
         "ok": True,
-        "applied": ok,
-        "failed": len(failed),
-        "failed_samples": failed[:5],
+        "api_supported": False,
+        "applied": 0,
+        "failed": 0,
         "total": len(by_item),
-        "message": "APIで適用しました: %d商品（失敗 %d商品）" % (ok, len(failed)),
+        "rows": len(selected_rows),
+        "file": str(path),
+        "category_ok": len(ok_ids),
+        "category_missing": missing_ids,
+        "tree_count": tree_count,
+        "verify": verify_note,
+        "message": (
+            "%s。category.shop-categories.update での更新に失敗したため（%s）、"
+            "選択した %d商品・%d行のカテゴリCSVを保存しました。"
+            "RMS の「カテゴリ一括登録」からアップロードしてください。"
+            % (verify_note, api_err, len(by_item), len(selected_rows))
+        ),
     }
 
 
@@ -1796,18 +2009,24 @@ def _rms_item_price_update(manage_number, price, variant_ids):
     return _rms_items_patch(manage_number, body)
 
 
-def apply_item_price_api():
-    """商品価格の差し替え結果を RMS API で aki-select に適用する。"""
+def apply_item_price_api(manages=None):
+    """商品価格の差し替え結果を RMS API で aki-select に適用する。
+
+    manages: 適用対象の商品管理番号リスト（None なら変更対象すべて）
+    """
     with ITEM_PRICE_JOB_LOCK:
         results = list(ITEM_PRICE_JOB["results"])
     if not results:
         raise ApiError(400, "まだ実行結果がありません。先に「実行」してください。")
 
     changed = [r for r in results if r["status"] == "更新"]
+    if manages is not None:
+        wanted = {str(m).strip().lower() for m in manages if str(m).strip()}
+        changed = [r for r in changed if str(r["manage"]).lower() in wanted]
     if not changed:
         return {
             "ok": True, "applied": 0, "total": 0, "failed": 0, "failed_samples": [],
-            "message": "変更がありません（現在の価格とK列が同一です）。",
+            "message": "変更がありません（選択された商品に価格変更はありません）。",
         }
 
     # 1件だけ試して、APIが商品更新に対応しているか確認する
@@ -2131,8 +2350,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True, "started": True})
 
         if method == "POST" and path == "/api/item-edit/apply":
-            self.read_json()
-            return self.send_json(apply_item_edit())
+            body = self.read_json()
+            manages = body.get("manages")
+            if manages is not None and not isinstance(manages, list):
+                raise ApiError(400, "manages は配列で指定してください。")
+            return self.send_json(apply_item_edit(manages=manages))
 
         if method == "POST" and path == "/api/item-price/run":
             body = self.read_json()
@@ -2148,8 +2370,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True, "started": True})
 
         if method == "POST" and path == "/api/item-price/apply":
-            self.read_json()
-            return self.send_json(apply_item_price_api())
+            body = self.read_json()
+            manages = body.get("manages")
+            if manages is not None and not isinstance(manages, list):
+                raise ApiError(400, "manages は配列で指定してください。")
+            return self.send_json(apply_item_price_api(manages=manages))
 
         if method == "POST" and path == "/api/image/download":
             body = self.read_json()
@@ -2207,7 +2432,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == "POST" and path == "/api/apply-api":
             body = self.read_json()
-            return self.send_json(apply_item_cat_api(force=bool(body.get("force"))))
+            manages = body.get("manages")
+            if manages is not None and not isinstance(manages, list):
+                raise ApiError(400, "manages は配列で指定してください。")
+            return self.send_json(
+                apply_item_cat_api(manages=manages, force=bool(body.get("force")))
+            )
 
         if method == "POST" and path == "/api/reload":
             invalidate()

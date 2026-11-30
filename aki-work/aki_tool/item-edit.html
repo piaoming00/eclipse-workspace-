@@ -97,6 +97,12 @@
   .card-body { padding: 16px 18px; }
 
   .hint { color: var(--muted); font-size: 11px; }
+  .search input {
+    width: 100%; padding: 7px 10px;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: #fff;
+  }
+  .search input:focus { outline: none; border-color: var(--accent); }
+  .table-wrap input[type=checkbox] { cursor: pointer; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .field { display: flex; flex-direction: column; gap: 4px; }
   .field label { font-size: 11px; color: var(--ink-soft); font-weight: 600; }
@@ -259,13 +265,35 @@
       </div>
       <div class="card-body">
         <div class="stat-grid" id="statGrid"></div>
+        <div class="row" style="margin-bottom:10px;align-items:center;">
+          <div class="search" style="flex:1;min-width:220px;">
+            <input type="search" id="resultFilter" placeholder="商品管理番号・商品番号・商品名で絞り込み">
+          </div>
+          <div class="field" style="flex-direction:row;align-items:center;gap:6px;">
+            <label style="margin:0;">状態</label>
+            <select id="resultStatusFilter">
+              <option value="all" selected>すべて</option>
+              <option value="選択中のみ">選択中のみ</option>
+              <option value="更新">更新</option>
+              <option value="追加">追加</option>
+              <option value="変更なし">変更なし</option>
+              <option value="単価表に無し">単価表に無し</option>
+              <option value="エラー">エラー</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;">
+            <input type="checkbox" id="checkAll"> 表示中を全選択
+          </label>
+          <span class="hint" id="selectedCount">選択 0件</span>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr>
+              <th style="width:36px;"><input type="checkbox" id="checkAllHead" title="表示中を全選択"></th>
               <th>商品管理番号</th><th>商品番号</th><th>商品名（変更前 → 変更後）</th><th>状態</th>
             </tr></thead>
             <tbody id="resultsBody">
-              <tr><td colspan="4"><div class="empty"><div class="big">API</div>「実行」を押すと、商品名の差し替え結果が表示されます</div></td></tr>
+              <tr><td colspan="5"><div class="empty"><div class="big">API</div>「実行」を押すと、商品名の差し替え結果が表示されます</div></td></tr>
             </tbody>
           </table>
         </div>
@@ -302,13 +330,33 @@
         </div>
         <div id="priceMsg"></div>
         <div class="stat-grid" id="priceStatGrid"></div>
+        <div class="row" style="margin-bottom:10px;align-items:center;">
+          <div class="search" style="flex:1;min-width:220px;">
+            <input type="search" id="priceFilter" placeholder="商品管理番号・商品番号・価格で絞り込み">
+          </div>
+          <div class="field" style="flex-direction:row;align-items:center;gap:6px;">
+            <label style="margin:0;">状態</label>
+            <select id="priceStatusFilter">
+              <option value="all" selected>すべて</option>
+              <option value="選択中のみ">選択中のみ</option>
+              <option value="更新">更新</option>
+              <option value="変更なし">変更なし</option>
+              <option value="単価表に無し">単価表に無し</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;">
+            <input type="checkbox" id="priceCheckAll"> 表示中を全選択
+          </label>
+          <span class="hint" id="priceSelectedCount">選択 0件</span>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr>
+              <th style="width:36px;"><input type="checkbox" id="priceCheckAllHead" title="表示中を全選択"></th>
               <th>商品管理番号</th><th>商品番号</th><th>現在価格</th><th>新価格</th><th>状態</th>
             </tr></thead>
             <tbody id="priceResultsBody">
-              <tr><td colspan="5"><div class="empty"><div class="big">K列</div>「実行」を押すと、商品価格の差し替え結果が表示されます</div></td></tr>
+              <tr><td colspan="6"><div class="empty"><div class="big">K列</div>「実行」を押すと、商品価格の差し替え結果が表示されます</div></td></tr>
             </tbody>
           </table>
         </div>
@@ -336,6 +384,11 @@
     statusText: document.getElementById("statusText"),
     statGrid: document.getElementById("statGrid"),
     resultsBody: document.getElementById("resultsBody"),
+    resultFilter: document.getElementById("resultFilter"),
+    resultStatusFilter: document.getElementById("resultStatusFilter"),
+    checkAll: document.getElementById("checkAll"),
+    checkAllHead: document.getElementById("checkAllHead"),
+    selectedCount: document.getElementById("selectedCount"),
     priceMulti: document.getElementById("priceMulti"),
     btnPriceRun: document.getElementById("btnPriceRun"),
     btnPriceApply: document.getElementById("btnPriceApply"),
@@ -344,11 +397,18 @@
     priceMsg: document.getElementById("priceMsg"),
     priceStatusText: document.getElementById("priceStatusText"),
     priceStatGrid: document.getElementById("priceStatGrid"),
-    priceResultsBody: document.getElementById("priceResultsBody")
+    priceResultsBody: document.getElementById("priceResultsBody"),
+    priceFilter: document.getElementById("priceFilter"),
+    priceStatusFilter: document.getElementById("priceStatusFilter"),
+    priceCheckAll: document.getElementById("priceCheckAll"),
+    priceCheckAllHead: document.getElementById("priceCheckAllHead"),
+    priceSelectedCount: document.getElementById("priceSelectedCount")
   };
 
   var pollTimer = null;
   var xlsx = { data: "", name: "" };
+  var state = { job: null, selected: {}, resultKey: null };
+  var priceState = { job: null, selected: {}, resultKey: null };
 
   function dateToText(v) {
     if (!v) return "";
@@ -445,6 +505,12 @@
       els.statusText.textContent = "未実行";
     }
 
+    // 新規の実行結果では選択をリセット（チェックした商品だけを適用する）
+    if (done && state.resultKey !== job.started_at) {
+      state.resultKey = job.started_at;
+      state.selected = {};
+    }
+
     // stats
     var labels = {
       "更新": "ok", "追加": "ok", "変更なし": "", "単価表に無し": "ng", "エラー": "ng"
@@ -460,32 +526,82 @@
       }).join("");
     }
 
-    var sorted = results.slice().sort(function (a, b) {
-      return String(a.manage).localeCompare(String(b.manage));
+    // フィルタ
+    var q = els.resultFilter.value.trim().toLowerCase();
+    var st = els.resultStatusFilter.value;
+    var filtered = results.filter(function (r) {
+      if (st === "選択中のみ") {
+        if (!state.selected[r.manage]) return false;
+      } else if (st !== "all" && r.status !== st) {
+        return false;
+      }
+      if (!q) return true;
+      return ((r.manage || "") + " " + (r.number || "") + " " + (r.old_name || "") + " " + (r.new_name || ""))
+        .toLowerCase().indexOf(q) >= 0;
     });
-    if (!sorted.length) {
-      els.resultsBody.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="big">API</div>' +
-        (running ? "処理中…" : "「実行」を押すと結果が表示されます") + '</div></td></tr>';
+    filtered.sort(function (a, b) { return String(a.manage).localeCompare(String(b.manage)); });
+
+    var selCount = Object.keys(state.selected).filter(function (k) { return state.selected[k]; }).length;
+    els.selectedCount.textContent = "選択 " + fmtNum(selCount) + "件";
+    els.btnApply.textContent = selCount ? "適用（選択 " + selCount + "件）" : "適用";
+    els.btnApply.disabled = selCount === 0;
+    if (!filtered.length) {
+      els.resultsBody.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="big">API</div>' +
+        (running ? "処理中…" : (results.length ? "条件に一致する商品がありません" : "「実行」を押すと結果が表示されます")) + '</div></td></tr>';
       return;
     }
-    els.resultsBody.innerHTML = sorted.map(function (r) {
+    els.resultsBody.innerHTML = filtered.map(function (r) {
       var changed = r.status !== "変更なし" && r.status !== "単価表に無し";
       var isErr = r.status === "エラー";
+      var selectable = (r.status === "更新" || r.status === "追加");
       var cls = isErr ? "row-error" : (changed ? "row-changed" : "");
-      var st = '<span style="color:' + (isErr || r.status === "単価表に無し" ? "var(--red)" : (changed ? "var(--green)" : "var(--muted)")) + ';font-weight:700;">' + esc(r.status) + '</span>';
-      if (r.truncated) st += ' <span class="hint">切詰め</span>';
+      var stHtml = '<span style="color:' + (isErr || r.status === "単価表に無し" ? "var(--red)" : (changed ? "var(--green)" : "var(--muted)")) + ';font-weight:700;">' + esc(r.status) + '</span>';
+      if (r.truncated) stHtml += ' <span class="hint">切詰め</span>';
+      var cb = selectable
+        ? '<input type="checkbox" class="row-check" data-manage="' + esc(r.manage) + '"' + (state.selected[r.manage] ? " checked" : "") + '>'
+        : '';
       return '<tr class="' + cls + '">' +
+        '<td>' + cb + '</td>' +
         '<td class="mono">' + esc(r.manage) + '</td>' +
         '<td class="mono">' + esc(r.number) + '</td>' +
         '<td class="name"><div class="old">' + esc(r.old_name) + '</div><div class="new">' + esc(r.new_name) + '</div></td>' +
-        '<td style="white-space:nowrap;">' + st + '</td>' +
+        '<td style="white-space:nowrap;">' + stHtml + '</td>' +
       '</tr>';
     }).join("");
+    els.checkAll.checked = els.checkAllHead.checked = filtered.length > 0 && filtered.every(function (r) {
+      return !(r.status === "更新" || r.status === "追加") || state.selected[r.manage];
+    });
+  }
+
+  // チェック変更時はテーブルを再描画せず、選択表示だけ更新する
+  function updateSelectionUi() {
+    var selCount = Object.keys(state.selected).filter(function (k) { return state.selected[k]; }).length;
+    els.selectedCount.textContent = "選択 " + fmtNum(selCount) + "件";
+    els.btnApply.textContent = selCount ? "適用（選択 " + selCount + "件）" : "適用";
+    els.btnApply.disabled = selCount === 0;
+
+    var visible = Array.prototype.slice.call(document.querySelectorAll(".row-check"));
+    var allChecked = visible.length > 0 && visible.every(function (b) { return b.checked; });
+    els.checkAllHead.checked = els.checkAll.checked = allChecked;
+  }
+
+  function toggleAll(checked) {
+    var q = els.resultFilter.value.trim().toLowerCase();
+    var st = els.resultStatusFilter.value;
+    var results = (state.job && state.job.results) || [];
+    results.forEach(function (r) {
+      if (r.status !== "更新" && r.status !== "追加") return;
+      if (st !== "all" && st !== "選択中のみ" && r.status !== st) return;
+      if (q && ((r.manage || "") + " " + (r.number || "") + " " + (r.old_name || "") + " " + (r.new_name || "")).toLowerCase().indexOf(q) < 0) return;
+      state.selected[r.manage] = !!checked;
+    });
+    renderStatus(state.job || {});
   }
 
   async function refreshStatus() {
     try {
       var job = await api("/api/item-edit/status", {});
+      state.job = job;
       renderStatus(job);
       if (job.running) {
         if (!pollTimer) pollTimer = setInterval(refreshStatus, 1500);
@@ -520,16 +636,28 @@
 
   async function apply() {
     showMsg("", "");
+    var selected = Object.keys(state.selected).filter(function (k) { return state.selected[k]; });
+    if (!selected.length) {
+      showMsg("適用する商品を選択してください。", "ng");
+      return;
+    }
+    if (!window.confirm("選択した " + selected.length + "商品の商品名を API で更新します。\n\n実行しますか？")) return;
+
     els.btnApply.disabled = true;
+    var label = els.btnApply.textContent;
     els.btnApply.textContent = "適用中…";
     try {
-      var res = await api("/api/item-edit/apply", { method: "POST", body: {} });
+      var res = await api("/api/item-edit/apply", { method: "POST", body: { manages: selected } });
       showMsg(res.message || "適用しました。", res.ok ? "ok" : "ng");
+      if (res.applied) {
+        selected.forEach(function (m) { delete state.selected[m]; });
+      }
+      refreshStatus();
     } catch (err) {
       showMsg("適用できませんでした: " + esc(err.message), "ng");
     } finally {
       els.btnApply.disabled = false;
-      els.btnApply.textContent = "適用";
+      els.btnApply.textContent = label;
     }
   }
 
@@ -559,22 +687,52 @@
       els.priceStatusText.textContent = "未実行";
     }
 
+    // 新規の実行結果では選択をリセット（チェックした商品だけを適用する）
+    if (done && priceState.resultKey !== job.started_at) {
+      priceState.resultKey = job.started_at;
+      priceState.selected = {};
+    }
+
     var labels = { "更新": "ok", "変更なし": "", "単価表に無し": "ng" };
     els.priceStatGrid.innerHTML = Object.keys(labels).map(function (k) {
       return '<div class="stat ' + labels[k] + '">' + esc(k) + '<b>' + fmtNum(stats[k] || 0) + '</b></div>';
     }).join("");
 
-    var sorted = results.slice().sort(function (a, b) { return String(a.manage).localeCompare(String(b.manage)); });
-    if (!sorted.length) {
-      els.priceResultsBody.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="big">K列</div>' +
-        (running ? "処理中…" : "「実行」を押すと結果が表示されます") + '</div></td></tr>';
+    // フィルタ
+    var q = els.priceFilter.value.trim().toLowerCase();
+    var st = els.priceStatusFilter.value;
+    var filtered = results.filter(function (r) {
+      if (st === "選択中のみ") {
+        if (!priceState.selected[r.manage]) return false;
+      } else if (st !== "all" && r.status !== st) {
+        return false;
+      }
+      if (!q) return true;
+      return ((r.manage || "") + " " + (r.number || "") + " " +
+        (r.current_price != null ? r.current_price : "") + " " +
+        (r.new_price != null ? r.new_price : "")).toLowerCase().indexOf(q) >= 0;
+    });
+    filtered.sort(function (a, b) { return String(a.manage).localeCompare(String(b.manage)); });
+
+    var sel = selectedPriceManages();
+    els.priceSelectedCount.textContent = "選択 " + fmtNum(sel.length) + "件";
+    els.btnPriceApply.textContent = sel.length ? "適用（選択 " + sel.length + "件）" : "適用";
+    els.btnPriceApply.disabled = sel.length === 0;
+
+    if (!filtered.length) {
+      els.priceResultsBody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="big">K列</div>' +
+        (running ? "処理中…" : (results.length ? "条件に一致する商品がありません" : "「実行」を押すと結果が表示されます")) + '</div></td></tr>';
       return;
     }
-    els.priceResultsBody.innerHTML = sorted.map(function (r) {
+    els.priceResultsBody.innerHTML = filtered.map(function (r) {
       var changed = r.status === "更新";
       var cls = changed ? "row-changed" : "";
       var color = r.status === "単価表に無し" ? "var(--red)" : (changed ? "var(--green)" : "var(--muted)");
+      var cb = changed
+        ? '<input type="checkbox" class="price-row-check" data-manage="' + esc(r.manage) + '"' + (priceState.selected[r.manage] ? " checked" : "") + '>'
+        : '';
       return '<tr class="' + cls + '">' +
+        '<td>' + cb + '</td>' +
         '<td class="mono">' + esc(r.manage) + '</td>' +
         '<td class="mono">' + esc(r.number) + '</td>' +
         '<td style="text-align:right;">' + (r.current_price != null ? fmtNum(r.current_price) : "-") + '</td>' +
@@ -582,11 +740,48 @@
         '<td style="white-space:nowrap;color:' + color + ';font-weight:700;">' + esc(r.status) + '</td>' +
       '</tr>';
     }).join("");
+    var allChecked = filtered.filter(function (r) { return r.status === "更新"; })
+      .every(function (r) { return priceState.selected[r.manage]; });
+    var hasUpdatable = filtered.some(function (r) { return r.status === "更新"; });
+    els.priceCheckAllHead.checked = els.priceCheckAll.checked = hasUpdatable && allChecked;
+  }
+
+  function selectedPriceManages() {
+    return Object.keys(priceState.selected).filter(function (k) { return priceState.selected[k]; });
+  }
+
+  // チェック変更時はテーブルを再描画せず、選択表示だけ更新する
+  function updatePriceSelectionUi() {
+    var sel = selectedPriceManages();
+    els.priceSelectedCount.textContent = "選択 " + fmtNum(sel.length) + "件";
+    els.btnPriceApply.textContent = sel.length ? "適用（選択 " + sel.length + "件）" : "適用";
+    els.btnPriceApply.disabled = sel.length === 0;
+
+    var visible = Array.prototype.slice.call(document.querySelectorAll(".price-row-check"));
+    els.priceCheckAllHead.checked = els.priceCheckAll.checked =
+      visible.length > 0 && visible.every(function (b) { return b.checked; });
+  }
+
+  function toggleAllPrice(checked) {
+    var q = els.priceFilter.value.trim().toLowerCase();
+    var st = els.priceStatusFilter.value;
+    var results = (priceState.job && priceState.job.results) || [];
+    results.forEach(function (r) {
+      if (r.status !== "更新") return;
+      if (st !== "all" && st !== "選択中のみ" && r.status !== st) return;
+      var hay = ((r.manage || "") + " " + (r.number || "") + " " +
+        (r.current_price != null ? r.current_price : "") + " " +
+        (r.new_price != null ? r.new_price : "")).toLowerCase();
+      if (q && hay.indexOf(q) < 0) return;
+      priceState.selected[r.manage] = !!checked;
+    });
+    renderPriceStatus(priceState.job || {});
   }
 
   async function refreshPriceStatus() {
     try {
       var job = await api("/api/item-price/status", {});
+      priceState.job = job;
       renderPriceStatus(job);
       if (job.running) {
         if (!pricePollTimer) pricePollTimer = setInterval(refreshPriceStatus, 1500);
@@ -611,16 +806,28 @@
 
   async function applyPrice() {
     els.priceMsg.innerHTML = "";
+    var sel = selectedPriceManages();
+    if (!sel.length) {
+      els.priceMsg.innerHTML = '<div class="banner ng">適用する商品を選択してください。</div>';
+      return;
+    }
+    if (!window.confirm("選択した " + sel.length + "商品の価格を API で更新します。\n\n実行しますか？")) return;
+
     els.btnPriceApply.disabled = true;
+    var label = els.btnPriceApply.textContent;
     els.btnPriceApply.textContent = "適用中…";
     try {
-      var res = await api("/api/item-price/apply", { method: "POST", body: {} });
+      var res = await api("/api/item-price/apply", { method: "POST", body: { manages: sel } });
       els.priceMsg.innerHTML = '<div class="banner ' + (res.ok ? "ok" : "ng") + '">' + esc(res.message || "") + '</div>';
+      if (res.applied) {
+        sel.forEach(function (m) { delete priceState.selected[m]; });
+      }
+      refreshPriceStatus();
     } catch (err) {
       els.priceMsg.innerHTML = '<div class="banner ng">適用できませんでした: ' + esc(err.message) + '</div>';
     } finally {
       els.btnPriceApply.disabled = false;
-      els.btnPriceApply.textContent = "適用";
+      els.btnPriceApply.textContent = label;
     }
   }
 
@@ -655,9 +862,29 @@
   els.btnRun.addEventListener("click", run);
   els.btnRefresh.addEventListener("click", refreshStatus);
   els.btnApply.addEventListener("click", apply);
+  els.resultFilter.addEventListener("input", function () { if (state.job) renderStatus(state.job); });
+  els.resultStatusFilter.addEventListener("change", function () { if (state.job) renderStatus(state.job); });
+  els.resultsBody.addEventListener("change", function (e) {
+    var cb = e.target.closest(".row-check");
+    if (!cb) return;
+    state.selected[cb.getAttribute("data-manage")] = cb.checked;
+    updateSelectionUi();
+  });
+  els.checkAllHead.addEventListener("change", function () { toggleAll(this.checked); });
+  els.checkAll.addEventListener("change", function () { toggleAll(this.checked); });
   els.btnPriceRun.addEventListener("click", runPrice);
   els.btnPriceRefresh.addEventListener("click", refreshPriceStatus);
   els.btnPriceApply.addEventListener("click", applyPrice);
+  els.priceFilter.addEventListener("input", function () { if (priceState.job) renderPriceStatus(priceState.job); });
+  els.priceStatusFilter.addEventListener("change", function () { if (priceState.job) renderPriceStatus(priceState.job); });
+  els.priceResultsBody.addEventListener("change", function (e) {
+    var cb = e.target.closest(".price-row-check");
+    if (!cb) return;
+    priceState.selected[cb.getAttribute("data-manage")] = cb.checked;
+    updatePriceSelectionUi();
+  });
+  els.priceCheckAllHead.addEventListener("change", function () { toggleAllPrice(this.checked); });
+  els.priceCheckAll.addEventListener("change", function () { toggleAllPrice(this.checked); });
   els.btnPickFolder.addEventListener("click", pickFolder);
   els.btnDownload.addEventListener("click", function (e) {
     if (els.saveDir.value.trim()) {

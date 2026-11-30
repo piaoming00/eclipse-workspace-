@@ -598,6 +598,8 @@
     preview: null,
     reportQuery: "",
     reportKind: "all",
+    applyItems: {},
+    applyItemsKey: null,
     applied: null,
     busy: false
   };
@@ -1584,6 +1586,15 @@
       '</tr></thead><tbody>' + sampleRows + '</tbody></table></div>' +
       '<div class="section-title">対応表に無く除外したカテゴリ</div>' + unmappedHtml +
       '<div class="section-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<span>適用対象の商品（<span id="applyItemCount">0</span>件選択）</span>' +
+        '<span style="flex:1;"></span>' +
+        '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;">' +
+          '<input type="checkbox" id="applyItemAll"> 表示中を全選択' +
+        '</label>' +
+        '<div class="search"><input type="search" id="applyItemFilter" placeholder="商品管理番号で絞り込み"></div>' +
+      '</div>' +
+      '<div id="applyItemWrap"></div>' +
+      '<div class="section-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
         '<span>レポート（' + fmtNum(p.report.length) + '行）</span>' +
         '<span style="flex:1;"></span>' +
         '<select id="reportKind">' +
@@ -1605,6 +1616,9 @@
       state.reportQuery = filterInput.value;
       renderReport();
     }, 180));
+
+    // 適用対象の商品（選択式）
+    initApplyItems();
     renderReport();
 
     els.applyBar.hidden = false;
@@ -1653,29 +1667,134 @@
       '</tr></thead><tbody>' + html + '</tbody></table></div>' + note;
   }
 
+  // ---------------------------------------------------------------- 適用対象の商品（選択）
+  function previewItems() {
+    if (!state.preview) return [];
+    var map = {};
+    (state.preview.report || []).forEach(function (r) {
+      var id = String(r[1] || "");
+      if (!id) return;
+      if (!map[id]) map[id] = { id: id, rows: 0, added: 0, priority: 0, same: 0 };
+      map[id].rows += 1;
+      if (r[5] === "追加") map[id].added += 1;
+      else if (r[5] === "優先度変更") map[id].priority += 1;
+      else map[id].same += 1;
+    });
+    return Object.keys(map).sort().map(function (k) { return map[k]; });
+  }
+
+  function initApplyItems() {
+    var items = previewItems();
+    if (state.applyItemsKey === state.preview.generated_at) return;
+    state.applyItemsKey = state.preview.generated_at;
+    state.applyItems = {};
+    items.forEach(function (it) { state.applyItems[it.id] = true; });
+    var all = $("#applyItemAll");
+    var f = $("#applyItemFilter");
+    if (f) {
+      f.value = "";
+      f.addEventListener("input", debounce(function () { renderApplyItems(); }, 150));
+    }
+    if (all) {
+      all.addEventListener("change", function () { toggleAllApplyItems(this.checked); });
+    }
+    var wrap = $("#applyItemWrap");
+    if (wrap) {
+      wrap.addEventListener("change", function (e) {
+        var cb = e.target.closest(".apply-item-check");
+        if (!cb) return;
+        state.applyItems[cb.getAttribute("data-id")] = cb.checked;
+        updateApplyItemUi();
+      });
+    }
+    renderApplyItems();
+  }
+
+  function selectedApplyItems() {
+    return Object.keys(state.applyItems || {}).filter(function (k) { return state.applyItems[k]; });
+  }
+
+  function updateApplyItemUi() {
+    var sel = selectedApplyItems();
+    var el = $("#applyItemCount");
+    if (el) el.textContent = fmtNum(sel.length);
+    els.applyBtnApi.textContent = sel.length ? "選択をAPIで適用（" + sel.length + "件）" : "APIで適用";
+    els.applyBtnApi.disabled = sel.length === 0;
+    var boxes = Array.prototype.slice.call(document.querySelectorAll(".apply-item-check"));
+    var all = $("#applyItemAll");
+    if (all) all.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; });
+  }
+
+  function renderApplyItems() {
+    var wrap = $("#applyItemWrap");
+    if (!wrap) return;
+    var items = previewItems();
+    var q = ($("#applyItemFilter") ? $("#applyItemFilter").value : "").trim().toLowerCase();
+    var filtered = items.filter(function (it) {
+      return !q || it.id.toLowerCase().indexOf(q) >= 0;
+    });
+    var limit = 500;
+    var shown = filtered.slice(0, limit);
+    wrap.innerHTML =
+      '<div class="table-wrap" style="max-height:260px;overflow:auto;"><table class="report-table"><thead><tr>' +
+        '<th style="width:36px;"></th><th>商品管理番号</th><th>レポート行</th><th>追加</th><th>優先度変更</th><th>変更なし</th>' +
+      '</tr></thead><tbody>' +
+      (shown.map(function (it) {
+        return '<tr>' +
+          '<td><input type="checkbox" class="apply-item-check" data-id="' + esc(it.id) + '"' +
+            (state.applyItems[it.id] ? " checked" : "") + '></td>' +
+          '<td class="mono">' + esc(it.id) + '</td>' +
+          '<td class="num">' + fmtNum(it.rows) + '</td>' +
+          '<td class="num">' + fmtNum(it.added) + '</td>' +
+          '<td class="num">' + fmtNum(it.priority) + '</td>' +
+          '<td class="num">' + fmtNum(it.same) + '</td>' +
+        '</tr>';
+      }).join("") || '<tr><td colspan="6"><div class="empty">該当する商品がありません</div></td></tr>') +
+      '</tbody></table></div>' +
+      (filtered.length > limit
+        ? '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '商品中 ' + fmtNum(limit) + '商品を表示（絞り込んでください）</div>'
+        : '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '商品</div>');
+    updateApplyItemUi();
+  }
+
+  function toggleAllApplyItems(checked) {
+    var q = ($("#applyItemFilter") ? $("#applyItemFilter").value : "").trim().toLowerCase();
+    previewItems().forEach(function (it) {
+      if (q && it.id.toLowerCase().indexOf(q) < 0) return;
+      state.applyItems[it.id] = !!checked;
+    });
+    renderApplyItems();
+  }
+
   async function applyApiNow() {
     if (!state.preview || !state.preview.validation.ok) return;
-    var s = state.preview.stats;
-    var msg = "展開結果のカテゴリ割当を RMS API で aki楽天（aki-select）に適用します。\n\n" +
-      "出力: " + fmtNum(s.total) + "行 / " + fmtNum(s.items) + "商品 / " + fmtNum(s.categories) + "カテゴリ\n\n" +
-      "※ items.patch（商品部分更新API）にはカテゴリ項目がないため、APIでは更新できません。\n" +
+    var sel = selectedApplyItems();
+    if (!sel.length) {
+      els.applyResult.innerHTML = '<div class="banner ng"><div>適用する商品を選択してください。</div></div>';
+      return;
+    }
+    var msg = "選択した " + sel.length + "商品のカテゴリ割当を RMS API で aki楽天（aki-select）に適用します。\n\n" +
+      "※ items.patch（商品部分更新API）にカテゴリ項目がない場合は、\n" +
+      "　 選択分のカテゴリCSVを category/ に保存します。\n\n" +
       "実行しますか？";
     if (!window.confirm(msg)) return;
 
     setBusy(true);
     els.applyBtnApi.disabled = true;
     try {
-      var res = await api("/api/apply-api", { method: "POST", body: {} });
+      var res = await api("/api/apply-api", { method: "POST", body: { manages: sel } });
       els.applyResult.innerHTML =
         '<div class="banner ' + (res.ok ? "ok" : "ng") + '"><div><span class="t">' +
-          (res.ok ? "APIで適用しました" : "適用結果") + '</span> ' + esc(res.message || "") + '</div></div>';
-      toast(res.ok ? "APIで適用しました" : "適用に失敗しました", res.ok ? "success" : "error");
+          (res.ok ? "適用" : "適用結果") + '</span> ' + esc(res.message || "") +
+          (res.file ? '<br><span class="hint">保存先: <code>' + esc(res.file) + '</code></span>' : '') +
+        '</div></div>';
+      toast(res.ok ? "適用しました" : "適用に失敗しました", res.ok ? "success" : "error");
     } catch (err) {
-      els.applyResult.innerHTML = '<div class="banner ng"><div><span class="t">APIで適用できませんでした</span><br>' + esc(err.message) + '</div></div>';
-      toast("APIで適用に失敗しました", "error");
+      els.applyResult.innerHTML = '<div class="banner ng"><div><span class="t">適用できませんでした</span><br>' + esc(err.message) + '</div></div>';
+      toast("適用に失敗しました", "error");
     } finally {
       setBusy(false);
-      if (state.preview && state.preview.validation.ok) els.applyBtnApi.disabled = false;
+      updateApplyItemUi();
     }
   }
 
