@@ -1586,16 +1586,8 @@
       '</tr></thead><tbody>' + sampleRows + '</tbody></table></div>' +
       '<div class="section-title">対応表に無く除外したカテゴリ</div>' + unmappedHtml +
       '<div class="section-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-        '<span>適用対象の商品（<span id="applyItemCount">0</span>件選択）</span>' +
-        '<span style="flex:1;"></span>' +
-        '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;">' +
-          '<input type="checkbox" id="applyItemAll"> 表示中を全選択' +
-        '</label>' +
-        '<div class="search"><input type="search" id="applyItemFilter" placeholder="商品管理番号で絞り込み"></div>' +
-      '</div>' +
-      '<div id="applyItemWrap"></div>' +
-      '<div class="section-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
         '<span>レポート（' + fmtNum(p.report.length) + '行）</span>' +
+        '<span class="badge add">適用対象 <span id="applyItemCount">0</span>商品</span>' +
         '<span style="flex:1;"></span>' +
         '<select id="reportKind">' +
           '<option value="all">すべての区分</option>' +
@@ -1617,7 +1609,7 @@
       renderReport();
     }, 180));
 
-    // 適用対象の商品（選択式）
+    // レポートの選択状態を初期化
     initApplyItems();
     renderReport();
 
@@ -1648,7 +1640,11 @@
     var limit = 1000;
     var shown = filtered.slice(0, limit);
     var html = shown.map(function (r) {
-      return '<tr><td class="num">' + esc(r[0]) + '</td>' +
+      var id = String(r[1] || "");
+      var checked = !!(state.applyItems && state.applyItems[id]);
+      return '<tr><td><input type="checkbox" class="report-item-check" data-id="' + esc(id) + '"' +
+          (checked ? " checked" : "") + ' title="この商品を適用対象にする"></td>' +
+        '<td class="num">' + esc(r[0]) + '</td>' +
         '<td class="mono">' + esc(r[1]) + '</td>' +
         '<td>' + esc(r[2]) + '</td>' +
         '<td class="num">' + esc(r[3]) + '</td>' +
@@ -1656,58 +1652,69 @@
         '<td>' + (r[5] === "追加" ? '<span class="badge add">追加</span>'
                 : r[5] === "優先度変更" ? '<span class="badge priority">優先度変更</span>'
                 : '<span class="badge same">変更なし</span>') + '</td></tr>';
-    }).join("") || '<tr><td colspan="6"><div class="empty">該当する行がありません</div></td></tr>';
+    }).join("") || '<tr><td colspan="7"><div class="empty">該当する行がありません</div></td></tr>';
 
     var note = filtered.length > limit
       ? '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '行中 ' + fmtNum(limit) + '行を表示（絞り込んでください）</div>'
       : '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '行</div>';
 
     wrap.innerHTML = '<div class="table-wrap" style="max-height:420px;overflow:auto;"><table class="report-table"><thead><tr>' +
+      '<th style="width:36px;"><input type="checkbox" id="reportCheckAll" title="表示中の商品を全選択"></th>' +
       '<th>行番号</th><th>商品管理番号</th><th>表示先カテゴリ</th><th>優先度</th><th>URL</th><th>区分</th>' +
       '</tr></thead><tbody>' + html + '</tbody></table></div>' + note;
-  }
 
-  // ---------------------------------------------------------------- 適用対象の商品（選択）
-  function previewItems() {
-    if (!state.preview) return [];
-    var map = {};
-    (state.preview.report || []).forEach(function (r) {
-      var id = String(r[1] || "");
-      if (!id) return;
-      if (!map[id]) map[id] = { id: id, rows: 0, added: 0, priority: 0, same: 0 };
-      map[id].rows += 1;
-      if (r[5] === "追加") map[id].added += 1;
-      else if (r[5] === "優先度変更") map[id].priority += 1;
-      else map[id].same += 1;
-    });
-    return Object.keys(map).sort().map(function (k) { return map[k]; });
-  }
-
-  function initApplyItems() {
-    var items = previewItems();
-    if (state.applyItemsKey === state.preview.generated_at) return;
-    state.applyItemsKey = state.preview.generated_at;
-    state.applyItems = {};
-    items.forEach(function (it) { state.applyItems[it.id] = true; });
-    var all = $("#applyItemAll");
-    var f = $("#applyItemFilter");
-    if (f) {
-      f.value = "";
-      f.addEventListener("input", debounce(function () { renderApplyItems(); }, 150));
-    }
-    if (all) {
-      all.addEventListener("change", function () { toggleAllApplyItems(this.checked); });
-    }
-    var wrap = $("#applyItemWrap");
-    if (wrap) {
-      wrap.addEventListener("change", function (e) {
-        var cb = e.target.closest(".apply-item-check");
-        if (!cb) return;
-        state.applyItems[cb.getAttribute("data-id")] = cb.checked;
+    var head = $("#reportCheckAll");
+    if (head) {
+      var ids = {};
+      filtered.forEach(function (r) { ids[String(r[1])] = true; });
+      var keys = Object.keys(ids);
+      head.checked = keys.length > 0 && keys.every(function (k) { return state.applyItems[k]; });
+      head.addEventListener("change", function () {
+        keys.forEach(function (k) { state.applyItems[k] = head.checked; });
+        renderReport();
         updateApplyItemUi();
       });
     }
-    renderApplyItems();
+  }
+
+  // レポートのチェック変更（商品単位で選択）
+  function onReportCheckChange(e) {
+    var cb = e.target.closest(".report-item-check");
+    if (!cb) return;
+    var id = cb.getAttribute("data-id");
+    state.applyItems[id] = cb.checked;
+    // 同じ商品の他の行も同期
+    Array.prototype.forEach.call(document.querySelectorAll('.report-item-check'), function (b) {
+      if (b.getAttribute("data-id") === id) b.checked = cb.checked;
+    });
+    updateApplyItemUi();
+  }
+
+  // ---------------------------------------------------------------- 適用対象の選択
+  function previewItems() {
+    if (!state.preview) return [];
+    var seen = {};
+    (state.preview.report || []).forEach(function (r) {
+      var id = String(r[1] || "");
+      if (id) seen[id] = true;
+    });
+    return Object.keys(seen).sort();
+  }
+
+  function initApplyItems() {
+    // レポートのチェック変更は毎回のプレビューで要素が作り直されるため、先にバインド
+    var rwrap = $("#reportWrap");
+    if (rwrap && !rwrap.dataset.bound) {
+      rwrap.dataset.bound = "1";
+      rwrap.addEventListener("change", onReportCheckChange);
+    }
+
+    if (state.applyItemsKey !== state.preview.generated_at) {
+      state.applyItemsKey = state.preview.generated_at;
+      state.applyItems = {};
+      previewItems().forEach(function (id) { state.applyItems[id] = true; });
+    }
+    updateApplyItemUi();
   }
 
   function selectedApplyItems() {
@@ -1720,50 +1727,20 @@
     if (el) el.textContent = fmtNum(sel.length);
     els.applyBtnApi.textContent = sel.length ? "選択をAPIで適用（" + sel.length + "件）" : "APIで適用";
     els.applyBtnApi.disabled = sel.length === 0;
-    var boxes = Array.prototype.slice.call(document.querySelectorAll(".apply-item-check"));
-    var all = $("#applyItemAll");
-    if (all) all.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; });
-  }
 
-  function renderApplyItems() {
-    var wrap = $("#applyItemWrap");
-    if (!wrap) return;
-    var items = previewItems();
-    var q = ($("#applyItemFilter") ? $("#applyItemFilter").value : "").trim().toLowerCase();
-    var filtered = items.filter(function (it) {
-      return !q || it.id.toLowerCase().indexOf(q) >= 0;
+    // レポート側のチェックも同期
+    Array.prototype.forEach.call(document.querySelectorAll(".report-item-check"), function (b) {
+      b.checked = !!state.applyItems[b.getAttribute("data-id")];
     });
-    var limit = 500;
-    var shown = filtered.slice(0, limit);
-    wrap.innerHTML =
-      '<div class="table-wrap" style="max-height:260px;overflow:auto;"><table class="report-table"><thead><tr>' +
-        '<th style="width:36px;"></th><th>商品管理番号</th><th>レポート行</th><th>追加</th><th>優先度変更</th><th>変更なし</th>' +
-      '</tr></thead><tbody>' +
-      (shown.map(function (it) {
-        return '<tr>' +
-          '<td><input type="checkbox" class="apply-item-check" data-id="' + esc(it.id) + '"' +
-            (state.applyItems[it.id] ? " checked" : "") + '></td>' +
-          '<td class="mono">' + esc(it.id) + '</td>' +
-          '<td class="num">' + fmtNum(it.rows) + '</td>' +
-          '<td class="num">' + fmtNum(it.added) + '</td>' +
-          '<td class="num">' + fmtNum(it.priority) + '</td>' +
-          '<td class="num">' + fmtNum(it.same) + '</td>' +
-        '</tr>';
-      }).join("") || '<tr><td colspan="6"><div class="empty">該当する商品がありません</div></td></tr>') +
-      '</tbody></table></div>' +
-      (filtered.length > limit
-        ? '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '商品中 ' + fmtNum(limit) + '商品を表示（絞り込んでください）</div>'
-        : '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '商品</div>');
-    updateApplyItemUi();
-  }
-
-  function toggleAllApplyItems(checked) {
-    var q = ($("#applyItemFilter") ? $("#applyItemFilter").value : "").trim().toLowerCase();
-    previewItems().forEach(function (it) {
-      if (q && it.id.toLowerCase().indexOf(q) < 0) return;
-      state.applyItems[it.id] = !!checked;
-    });
-    renderApplyItems();
+    var rhead = $("#reportCheckAll");
+    if (rhead) {
+      var ids = {};
+      Array.prototype.forEach.call(document.querySelectorAll(".report-item-check"), function (b) {
+        ids[b.getAttribute("data-id")] = true;
+      });
+      var keys = Object.keys(ids);
+      rhead.checked = keys.length > 0 && keys.every(function (k) { return state.applyItems[k]; });
+    }
   }
 
   async function applyApiNow() {
