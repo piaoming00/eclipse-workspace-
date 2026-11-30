@@ -85,6 +85,8 @@ CATEGORY_API_URL = (
     "category-set-ids/0?categorysetfields=TITLE&categoryfields=TITLE"
 )
 ITEM_SEARCH_API_URL = "https://api.rms.rakuten.co.jp/es/2.0/items/search"
+# 商品部分更新API（items.patch）: PATCH /es/2.0/items/manage-numbers/{manageNumber}
+ITEMS_PATCH_URL = "https://api.rms.rakuten.co.jp/es/2.0/items/manage-numbers/%s"
 ITEM_CAT_HEADER = [
     "コントロールカラム",
     "商品管理番号（商品URL）",
@@ -1324,8 +1326,8 @@ def _item_current_price(item):
 
 
 def _fetch_all_items():
-    """RMS API から全商品（管理番号・商品番号・商品名）を取得する。"""
-    service_secret, license_key, expires = load_rakuten_credentials()
+    """RMS API から全商品（管理番号・商品番号・商品名・価格・SKU）を取得する。"""
+    service_secret, license_key, expires = load_rakuten_credentials("aki-select")
     if not service_secret or not license_key:
         raise ApiError(
             400,
@@ -1527,9 +1529,17 @@ def start_item_edit(shape="full", keep_outlet=False, multi="min", date=None, xls
     threading.Thread(target=run, daemon=True).start()
 
 
-def _rms_item_update(manage_number, title):
-    """RMS API で商品名（title）を更新する（1商品）。"""
-    service_secret, license_key, expires = load_rakuten_credentials()
+def _rms_items_patch(manage_number, body):
+    """RMS items.patch（商品部分更新）を実行する。
+
+    PATCH /es/2.0/items/manage-numbers/{manageNumber}
+    リクエストに含めた項目だけが更新される（部分更新）。
+    成功時は 204 No Content（ボディなし）。
+    """
+    if not isinstance(body, dict) or not body:
+        raise ApiError(400, "更新内容が空です。")
+
+    service_secret, license_key, expires = load_rakuten_credentials("aki-select")
     if not service_secret or not license_key:
         raise ApiError(
             400,
@@ -1545,28 +1555,50 @@ def _rms_item_update(manage_number, title):
         "Content-Type": "application/json",
         "User-Agent": "aki-tool/1.0",
     }
-    payload = json.dumps({"manageNumber": manage_number, "title": title}).encode("utf-8")
-    url = "https://api.rms.rakuten.co.jp/es/2.0/items/item/"
-    for attempt in range(2):
-        request = urllib.request.Request(url, headers=headers, method="POST", data=payload)
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    # 仕様: manageNumber（パス）は大文字→小文字に自動変換
+    url = ITEMS_PATCH_URL % str(manage_number).strip().lower()
+
+    for attempt in range(3):
+        request = urllib.request.Request(url, headers=headers, method="PATCH", data=payload)
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 raw = response.read()
-            return json.loads(raw.decode("utf-8"))
+                status = getattr(response, "status", 200)
+            if not raw.strip():
+                return {"status": status, "body": None}
+            try:
+                return {"status": status, "body": json.loads(raw.decode("utf-8"))}
+            except (UnicodeDecodeError, ValueError):
+                return {"status": status, "body": None}
         except urllib.error.HTTPError as e:
-            body = e.read(4096)
-            if e.code == 429 and attempt == 0:
-                time.sleep(1.5)
+            raw = e.read(4096)
+            if e.code == 429 and attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
                 continue
-            message = _api_error_text(body, e.code)
-            if e.code == 405:
-                message = "商品更新APIが許可されていません（405 Method Not Allowed）"
+            message = _api_error_text(raw, e.code)
+            if e.code == 401:
+                message = "認証に失敗しました（serviceSecret / licenseKey を確認してください）"
+            elif e.code == 403:
+                message = "APIの利用権限がありません（ライセンスを確認してください）"
             elif e.code == 404:
-                message = "商品更新APIが見つかりません（404 Not Found）"
+                message = "商品が見つかりません（商品管理番号を確認してください）: %s" % manage_number
+            elif e.code == 429:
+                message = "APIの回数制限（QPS）に達しました。少し待って再実行してください。"
             raise ApiError(400 if e.code < 500 else 502, message)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+                continue
             raise ApiError(502, "楽天APIに接続できません: %s" % e)
     raise ApiError(502, "楽天APIから応答がありませんでした。")
+
+
+def _rms_item_update(manage_number, title):
+    """items.patch で商品名（title）だけを部分更新する。"""
+    if not title or not str(title).strip():
+        raise ApiError(400, "商品名が空です。")
+    return _rms_items_patch(manage_number, {"title": str(title)})
 
 
 def apply_item_edit():
@@ -1611,53 +1643,17 @@ def apply_item_edit():
 
 
 def _rms_item_category_update(manage_number, categories):
-    """RMS API で商品のカテゴリ割当を更新する（1商品）。"""
-    service_secret, license_key, expires = load_rakuten_credentials()
-    if not service_secret or not license_key:
-        raise ApiError(
-            400,
-            "楽天APIの認証情報が設定されていません。%s に serviceSecret / licenseKey を設定してください。"
-            % rel(CREDENTIALS),
-        )
-    token = base64.b64encode(
-        (service_secret + ":" + license_key).encode("utf-8")
-    ).decode("ascii")
-    headers = {
-        "Authorization": "ESA " + token,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "aki-tool/1.0",
-    }
-    payload = json.dumps(
-        {
-            "manageNumber": manage_number,
-            "categories": [
-                {"categoryId": int(c["categoryId"]), "priority": int(c["priority"])}
-                for c in categories
-            ],
-        }
-    ).encode("utf-8")
-    url = "https://api.rms.rakuten.co.jp/es/2.0/items/item/"
-    for attempt in range(2):
-        request = urllib.request.Request(url, headers=headers, method="POST", data=payload)
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                raw = response.read()
-            return json.loads(raw.decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            body = e.read(4096)
-            if e.code == 429 and attempt == 0:
-                time.sleep(1.5)
-                continue
-            message = _api_error_text(body, e.code)
-            if e.code == 405:
-                message = "商品更新APIが許可されていません（405 Method Not Allowed）"
-            elif e.code == 404:
-                message = "商品更新APIが見つかりません（404 Not Found）"
-            raise ApiError(400 if e.code < 500 else 502, message)
-        except Exception as e:
-            raise ApiError(502, "楽天APIに接続できません: %s" % e)
-    raise ApiError(502, "楽天APIから応答がありませんでした。")
+    """商品のカテゴリ割当を更新する。
+
+    items.patch（ItemAPI 2.0）にはカテゴリ割当のフィールドが存在しないため、
+    API では更新できない。カテゴリ一括登録CSVを RMS にアップロードする必要がある。
+    """
+    raise ApiError(
+        400,
+        "商品カテゴリの割当は items.patch（商品部分更新API）では更新できません。"
+        "カテゴリは RMS の「カテゴリ一括登録」でのみ更新可能です。"
+        "展開結果CSV（item-cat.csv）をダウンロードして RMS からアップロードしてください。",
+    )
 
 
 def apply_item_cat_api(force=False):
@@ -1761,6 +1757,7 @@ def start_item_price_edit(multi="min"):
                     "number": it["number"],
                     "current_price": cur,
                     "new_price": new_price,
+                    "variants": list((it.get("variants") or {}).keys()),
                     "status": status,
                 })
                 bump(status)
@@ -1782,49 +1779,21 @@ def start_item_price_edit(multi="min"):
     threading.Thread(target=run, daemon=True).start()
 
 
-def _rms_item_price_update(manage_number, price):
-    """RMS API で商品価格（standardPrice）を更新する（1商品）。"""
-    service_secret, license_key, expires = load_rakuten_credentials()
-    if not service_secret or not license_key:
-        raise ApiError(
-            400,
-            "楽天APIの認証情報が設定されていません。%s に serviceSecret / licenseKey を設定してください。"
-            % rel(CREDENTIALS),
-        )
-    token = base64.b64encode(
-        (service_secret + ":" + license_key).encode("utf-8")
-    ).decode("ascii")
-    headers = {
-        "Authorization": "ESA " + token,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "aki-tool/1.0",
+def _rms_item_price_update(manage_number, price, variant_ids):
+    """items.patch で商品価格（variants.*.standardPrice）を部分更新する。
+
+    standardPrice は SKU 単位の項目のため、対象 SKU すべてに同じ価格を設定する。
+    値は **文字列**で送る（仕様）。
+    """
+    if not variant_ids:
+        raise ApiError(400, "SKU（バリエーション）が取得できないため価格を更新できません。")
+    price_text = str(int(round(float(price))))
+    body = {
+        "variants": {
+            str(sku): {"standardPrice": price_text} for sku in variant_ids
+        }
     }
-    payload = json.dumps({
-        "manageNumber": manage_number,
-        "standardPrice": price,
-    }).encode("utf-8")
-    url = "https://api.rms.rakuten.co.jp/es/2.0/items/item/"
-    for attempt in range(2):
-        request = urllib.request.Request(url, headers=headers, method="POST", data=payload)
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                raw = response.read()
-            return json.loads(raw.decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            body = e.read(4096)
-            if e.code == 429 and attempt == 0:
-                time.sleep(1.5)
-                continue
-            message = _api_error_text(body, e.code)
-            if e.code == 405:
-                message = "商品更新APIが許可されていません（405 Method Not Allowed）"
-            elif e.code == 404:
-                message = "商品更新APIが見つかりません（404 Not Found）"
-            raise ApiError(400 if e.code < 500 else 502, message)
-        except Exception as e:
-            raise ApiError(502, "楽天APIに接続できません: %s" % e)
-    raise ApiError(502, "楽天APIから応答がありませんでした。")
+    return _rms_items_patch(manage_number, body)
 
 
 def apply_item_price_api():
@@ -1843,18 +1812,19 @@ def apply_item_price_api():
 
     # 1件だけ試して、APIが商品更新に対応しているか確認する
     try:
-        _rms_item_price_update(changed[0]["manage"], changed[0]["new_price"])
+        _rms_item_price_update(
+            changed[0]["manage"], changed[0]["new_price"], changed[0].get("variants") or []
+        )
     except ApiError as e:
         raise ApiError(
             400,
-            "RMS APIで商品価格を更新できませんでした。このライセンスが商品検索のみ対応の場合は、"
-            "CSVをダウンロードしてRMSの商品一括編集からアップロードしてください。（%s）" % e.message,
+            "RMS APIで商品価格を更新できませんでした。（%s）" % e.message,
         )
 
     ok, failed = 0, []
     for r in changed:
         try:
-            _rms_item_price_update(r["manage"], r["new_price"])
+            _rms_item_price_update(r["manage"], r["new_price"], r.get("variants") or [])
             ok += 1
         except ApiError as e:
             failed.append({"manage": r["manage"], "error": e.message})

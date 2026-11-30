@@ -562,7 +562,8 @@
           <div class="note" id="applyNote"></div>
           <a class="btn ghost" href="/api/export/aki.csv" download id="btnExportAki" data-export="aki" hidden>展開結果CSV</a>
           <button type="button" class="btn danger" id="btnApply">item-cat_aki.csv に適用</button>
-          <button type="button" class="btn primary" id="btnApplyApi">APIでaki楽天に適用</button>
+          <button type="button" class="btn primary" id="btnApplyApi" title="items.patch はカテゴリ割当に対応していません">APIでaki楽天に適用</button>
+          <span class="hint" style="flex-basis:100%;">※ カテゴリ割当は items.patch（商品部分更新API）に項目がなく、API では更新できません。展開結果CSVをダウンロードして RMS の「カテゴリ一括登録」からアップロードしてください。</span>
         </div>
       </div>
       <div id="applyResult"></div>
@@ -1657,6 +1658,7 @@
     var s = state.preview.stats;
     var msg = "展開結果のカテゴリ割当を RMS API で aki楽天（aki-select）に適用します。\n\n" +
       "出力: " + fmtNum(s.total) + "行 / " + fmtNum(s.items) + "商品 / " + fmtNum(s.categories) + "カテゴリ\n\n" +
+      "※ items.patch（商品部分更新API）にはカテゴリ項目がないため、APIでは更新できません。\n" +
       "実行しますか？";
     if (!window.confirm(msg)) return;
 
