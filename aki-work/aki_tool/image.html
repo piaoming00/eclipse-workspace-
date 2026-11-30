@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKI楽天管理ツール | COCOMOMO画像ダウンロード</title>
+<style>
+  :root {
+    --bg: #F7F4EF;
+    --panel: #FFFFFF;
+    --line: #E6DFD4;
+    --line-strong: #D6CCBC;
+    --ink: #4A423A;
+    --ink-soft: #7C7268;
+    --muted: #A2978A;
+    --accent: #8A7F70;
+    --accent-dark: #5A5048;
+    --cream: #F2EDE4;
+    --blue: #6C7F94;
+    --green: #6F8468;
+    --red: #BF6B6B;
+    --shadow: 0 1px 2px rgba(74, 66, 58, .05), 0 8px 24px rgba(74, 66, 58, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent-dark); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 20px;
+    padding: 14px 24px;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: var(--accent-dark); color: #FBF8F2;
+    font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
+  .brand .sub { margin: 0; font-size: 11px; color: var(--muted); }
+
+  .toolnav { display: flex; gap: 4px; flex: 1; }
+  .toolnav a {
+    text-decoration: none; color: var(--ink-soft);
+    padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 12px;
+    border: 1px solid transparent;
+  }
+  .toolnav a:hover { color: var(--ink); background: #F6F2EB; }
+  .toolnav a.active {
+    color: var(--accent-dark); background: var(--cream);
+    border-color: var(--line-strong); font-weight: 700;
+  }
+
+  main { padding: 22px 24px 64px; max-width: 1100px; margin: 0 auto; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-head {
+    display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--ink-soft); font-size: 12px; }
+  .card-head .spacer { flex: 1; }
+  .card-body { padding: 16px 18px; }
+
+  .hint { color: var(--muted); font-size: 11px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+  .field input[type=text], .field input[type=number] {
+    padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px;
+    background: #fff; min-width: 0;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+
+  textarea {
+    width: 100%; min-height: 130px; padding: 10px 12px;
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    background: #fff; resize: vertical; line-height: 1.5;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+
+  .btn {
+    appearance: none; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff;
+    color: var(--ink); font-size: 12px; font-weight: 600;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover:not(:disabled) { background: #FAF7F2; border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4A4038; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+  .btn.ghost:hover:not(:disabled) { background: var(--cream); color: var(--ink); }
+  .btn.small { padding: 5px 10px; font-size: 11px; }
+
+  .banner {
+    padding: 11px 14px; border-radius: 10px; border: 1px solid;
+    font-size: 12px; margin: 10px 0;
+  }
+  .banner.ok { background: #F1F6ED; border-color: #D9E5D1; color: #4F6B47; }
+  .banner.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+  .banner.info { background: #F3F6FA; border-color: #DDE6EF; color: #4F6478; }
+  .banner .t { font-weight: 700; }
+
+  .progress {
+    height: 10px; border-radius: 999px; background: var(--cream);
+    border: 1px solid #EAE2D6; overflow: hidden; margin: 10px 0;
+  }
+  .progress > div {
+    height: 100%; background: var(--green); border-radius: 999px;
+    transition: width .3s ease; width: 0;
+  }
+
+  .stat-grid { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .stat {
+    padding: 8px 14px; border-radius: 10px; background: var(--cream);
+    border: 1px solid #EAE2D6; font-size: 12px;
+  }
+  .stat b { font-size: 16px; font-weight: 700; display: block; }
+  .stat.ok b { color: var(--green); }
+  .stat.ng b { color: var(--red); }
+
+  .table-wrap { overflow: auto; max-height: 460px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: #FAF7F2; color: var(--ink-soft); font-weight: 600; z-index: 1; }
+  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.row-ng td { background: #FDF6F6; }
+
+  .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
+  .empty .big { font-size: 20px; font-weight: 700; color: var(--line-strong); margin-bottom: 4px; }
+
+  @media (max-width: 640px) {
+    main { padding: 14px 12px 48px; }
+    .topbar { padding: 10px 12px; flex-wrap: wrap; }
+    .toolnav { order: 3; width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">AKI</div>
+      <div>
+        <h1>AKI楽天管理ツール</h1>
+        <p class="sub">aki-select 管理ツール</p>
+      </div>
+    </div>
+    <nav class="toolnav">
+      <a href="/">カテゴリ編集</a>
+      <a href="/image" class="active">COCOMOMO画像ダウンロード</a>
+      <a href="/item-edit">商品編集</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>COCOMOMO画像ダウンロード（商品画像ダウンロードツール）</h2>
+          <p>COCOMOMO（sljapan1）の商品画像を一括ダウンロードします。商品ページ解析＋フォルダ総当たり＋連番展開で漏れなく取得します。</p>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" class="btn ghost small" id="btnLoadExample">サンプル入力</button>
+        <label class="btn small">コードファイルを読み込む<input type="file" id="fileCodes" accept=".txt,.csv,text/plain,text/csv" hidden></label>
+      </div>
+      <div class="card-body">
+        <textarea id="codes" placeholder="例）&#10;a10827&#10;sa9140&#10;sal6823"></textarea>
+        <div class="row" style="margin-top:12px;">
+          <div class="field" style="flex:1;min-width:220px;">
+            <label>保存先フォルダ（空欄なら img/aki01/akipop/）</label>
+            <div class="row" style="gap:6px;">
+              <input type="text" id="outDir" placeholder="img/aki01/akipop" style="flex:1;">
+              <button type="button" class="btn small" id="btnPickFolder">フォルダを選択</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>同時実行数（1〜10）</label>
+            <input type="number" id="workers" value="5" min="1" max="10" style="width:90px;">
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="forceProbe"> フォルダ総当たりのみ
+            </label>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px;align-items:center;">
+          <button type="button" class="btn primary" id="btnRun">ダウンロード開始</button>
+          <span class="hint" id="runHint">商品ページ解析＋フォルダ総当たり＋連番展開で画像を集めます（商品数により数分かかります）。</span>
+        </div>
+        <div id="msg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>進捗・結果</h2>
+          <p id="statusText" class="hint" style="margin:0;">未実行</p>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" class="btn ghost small" id="btnRefresh">最新の状態を取得</button>
+      </div>
+      <div class="card-body">
+        <div class="progress"><div id="progressBar"></div></div>
+        <div class="stat-grid">
+          <div class="stat">処理<b id="statDone">0</b></div>
+          <div class="stat">対象<b id="statTotal">0</b></div>
+          <div class="stat ok">保存<b id="statSaved">0</b></div>
+          <div class="stat">スキップ<b id="statSkipped">0</b></div>
+          <div class="stat ng">失敗<b id="statFailed">0</b></div>
+          <div class="stat ng">未取得<b id="statNotFound">0</b></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>商品コード</th><th>実コード</th><th>状態</th><th>取得元</th>
+              <th class="num">見つかった枚数</th><th class="num">保存</th><th class="num">スキップ</th><th class="num">失敗</th>
+            </tr></thead>
+            <tbody id="resultsBody">
+              <tr><td colspan="8"><div class="empty"><div class="big">COCOMOMO</div>ダウンロードを実行すると結果が表示されます</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+  var els = {
+    codes: document.getElementById("codes"),
+    fileCodes: document.getElementById("fileCodes"),
+    outDir: document.getElementById("outDir"),
+    workers: document.getElementById("workers"),
+    forceProbe: document.getElementById("forceProbe"),
+    btnRun: document.getElementById("btnRun"),
+    btnPickFolder: document.getElementById("btnPickFolder"),
+    btnRefresh: document.getElementById("btnRefresh"),
+    btnLoadExample: document.getElementById("btnLoadExample"),
+    msg: document.getElementById("msg"),
+    statusText: document.getElementById("statusText"),
+    progressBar: document.getElementById("progressBar"),
+    resultsBody: document.getElementById("resultsBody"),
+    statDone: document.getElementById("statDone"),
+    statTotal: document.getElementById("statTotal"),
+    statSaved: document.getElementById("statSaved"),
+    statSkipped: document.getElementById("statSkipped"),
+    statFailed: document.getElementById("statFailed"),
+    statNotFound: document.getElementById("statNotFound")
+  };
+
+  var pollTimer = null;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function fmtNum(n) { return Number(n || 0).toLocaleString("ja-JP"); }
+
+  function showMsg(html, cls) {
+    els.msg.innerHTML = html ? '<div class="banner ' + (cls || "info") + '">' + html + '</div>' : "";
+  }
+
+  function parseCodes(text) {
+    var codes = [];
+    String(text || "").split(/[\s,;]+/).forEach(function (tok) {
+      var c = tok.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      if (c) codes.push(c);
+    });
+    return codes.filter(function (v, i, a) { return a.indexOf(v) === i; });
+  }
+
+  function getCodes() {
+    var codes = parseCodes(els.codes.value);
+    return codes;
+  }
+
+  function setBusy(on) {
+    els.btnRun.disabled = !!on;
+    els.btnRun.textContent = on ? "ダウンロード中…" : "ダウンロード開始";
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", headers: { "Content-Type": "application/json" }, cache: "no-store" };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    var res = await fetch(path, init);
+    var body;
+    var ct = res.headers.get("content-type") || "";
+    body = ct.indexOf("application/json") >= 0 ? await res.json() : await res.text();
+    if (!res.ok) {
+      var msg = (body && body.error) ? body.error : ("HTTP " + res.status);
+      throw new Error(msg);
+    }
+    return body;
+  }
+
+  async function pickFolder() {
+    try {
+      var res = await api("/api/pick-folder", { method: "POST", body: {} });
+      if (res.canceled) return;
+      if (res.path) els.outDir.value = res.path;
+    } catch (err) {
+      showMsg("フォルダを選択できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  function renderStatus(job) {
+    var running = !!job.running;
+    var total = job.total || 0;
+    var done = job.done || 0;
+    var results = job.results || [];
+
+    setBusy(running);
+
+    var pct = total ? Math.round(done * 100 / total) : 0;
+    els.progressBar.style.width = pct + "%";
+
+    var saved = 0, skipped = 0, failed = 0, notFound = 0;
+    results.forEach(function (r) {
+      saved += r.saved || 0;
+      skipped += r.skipped || 0;
+      failed += r.failed || 0;
+      if (r.status === "not-found") notFound += 1;
+    });
+
+    els.statDone.textContent = fmtNum(done) + " / " + fmtNum(total);
+    els.statTotal.textContent = fmtNum(total);
+    els.statSaved.textContent = fmtNum(saved);
+    els.statSkipped.textContent = fmtNum(skipped);
+    els.statFailed.textContent = fmtNum(failed);
+    els.statNotFound.textContent = fmtNum(notFound);
+
+    if (running) {
+      els.statusText.textContent = "実行中: " + fmtNum(done) + " / " + fmtNum(total) + " 商品";
+    } else if (job.started_at) {
+      var msg = "完了: " + fmtNum(total) + " 商品 / 保存 " + fmtNum(saved) + " 枚";
+      if (job.error) msg = "エラー: " + job.error;
+      els.statusText.textContent = msg + (job.finished_at ? " ・ 終了 " + job.finished_at : "");
+    } else {
+      els.statusText.textContent = "未実行";
+    }
+
+    var sorted = results.slice().sort(function (a, b) {
+      return String(a.code).localeCompare(String(b.code));
+    });
+    if (!sorted.length) {
+      els.resultsBody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="big">COCOMOMO</div>' +
+        (running ? "処理中…" : "ダウンロードを実行すると結果が表示されます") + '</div></td></tr>';
+      return;
+    }
+    els.resultsBody.innerHTML = sorted.map(function (r) {
+      var ng = r.status === "not-found";
+      var st = ng ? '<span style="color:var(--red);font-weight:700;">未取得</span>'
+                  : '<span style="color:var(--green);font-weight:700;">OK</span>';
+      return '<tr class="' + (ng ? "row-ng" : "") + '">' +
+        '<td class="mono">' + esc(r.code) + '</td>' +
+        '<td class="mono">' + esc(r.real === r.code ? "" : r.real) + '</td>' +
+        '<td>' + st + '</td>' +
+        '<td>' + esc(r.source || "") + '</td>' +
+        '<td class="num">' + fmtNum(r.found) + '</td>' +
+        '<td class="num">' + fmtNum(r.saved) + '</td>' +
+        '<td class="num">' + fmtNum(r.skipped) + '</td>' +
+        '<td class="num">' + fmtNum(r.failed) + '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  async function refreshStatus() {
+    try {
+      var job = await api("/api/image/status", {});
+      renderStatus(job);
+      if (job.running) {
+        if (!pollTimer) pollTimer = setInterval(refreshStatus, 1500);
+      } else {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      }
+    } catch (err) {
+      showMsg("状態を取得できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  async function run() {
+    var codes = getCodes();
+    if (!codes.length) {
+      showMsg("商品コードを1行に1つ入力してください。", "ng");
+      els.codes.focus();
+      return;
+    }
+    var body = {
+      codes: codes,
+      out: els.outDir.value.trim(),
+      force_probe: !!els.forceProbe.checked,
+      workers: parseInt(els.workers.value || "5", 10) || 5
+    };
+    showMsg("", "");
+    try {
+      var res = await api("/api/image/download", { method: "POST", body: body });
+      showMsg("ダウンロードを開始しました（" + fmtNum(res.total) + "商品）: " + esc(res.out), "ok");
+      refreshStatus();
+    } catch (err) {
+      showMsg("開始できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  els.btnRun.addEventListener("click", run);
+  els.btnPickFolder.addEventListener("click", pickFolder);
+  els.btnRefresh.addEventListener("click", refreshStatus);
+  els.btnLoadExample.addEventListener("click", function () {
+    els.codes.value = "sa9140\na10827\nsal6823";
+  });
+  els.fileCodes.addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var codes = parseCodes(String(reader.result || ""));
+      if (codes.length) {
+        var cur = getCodes();
+        codes.forEach(function (c) { if (cur.indexOf(c) < 0) cur.push(c); });
+        els.codes.value = cur.join("\n");
+      }
+    };
+    reader.readAsText(f);
+    this.value = "";
+  });
+
+  // 起動時に実行中ジョブがあれば追従する
+  refreshStatus();
+</script>
+</body>
+</html>

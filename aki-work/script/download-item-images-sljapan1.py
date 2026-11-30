@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""楽天 GOLD 画像サーバから商品画像を一括ダウンロードする。
+"""楽天 GOLD 画像サーバから商品画像を漏れなく一括ダウンロードする。
 
 画像ファイル名はフォルダごとに不統一（16.jpg / sa9140_top.jpg / 149.jpg …）なので、
-商品ページ https://item.rakuten.co.jp/{shop}/{code}/ の HTML から
-そのコードのフォルダ配下の画像URLを抽出して取得する。
-ページが無い場合は代表的なファイル名を総当たりする。
+次の3経路を常に組み合わせて取得する。
+
+  1) 商品ページHTML解析
+     https://item.rakuten.co.jp/{shop}/{code}/ から該当フォルダの画像URLを抽出
+  2) 命名規則の総当たり
+     連番 1.jpg〜 / {code}_top{n}.jpg / {code}_p{n}.jpg など
+  3) 見つかった名前からの連番展開
+     例）sa10899_lp_01.jpg → sa10899_lp_02..99.jpg
 
 使い方:
   python3 script/download-item-images-sljapan1.py --codes-file script/codes.txt
@@ -42,7 +47,8 @@ PROBE_SUFFIXES = (
     + [f"{{c}}_{i}.jpg" for i in range(1, 11)]
     + [f"{{c}}_0{i}.jpg" for i in range(1, 10)]
 )
-PROBE_NUMERIC_MAX = 140
+PROBE_NUMERIC_MAX = 200
+MIN_BYTES = 1024  # 404ページ（小さなHTML）を画像と誤認しないため
 
 
 def fetch(url: str, try_n: int = 3, timeout: int = 30) -> bytes | None:
@@ -66,9 +72,42 @@ def fetch(url: str, try_n: int = 3, timeout: int = 30) -> bytes | None:
     return None
 
 
+def is_image(data: bytes) -> bool:
+    """マジックバイトで画像ファイルか判定する。"""
+    if not data or len(data) < MIN_BYTES:
+        return False
+    return (
+        data.startswith(b"\xff\xd8\xff")           # JPEG
+        or data.startswith(b"\x89PNG\r\n\x1a\n")   # PNG
+        or data.startswith(b"GIF8")                # GIF
+        or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    )
+
+
 def head_ok(url: str) -> bool:
-    data = fetch(url, try_n=1, timeout=20)
-    return bool(data)
+    """HEAD で存在確認（HEAD 不可なら GET フォールバック）。"""
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA}, method="HEAD")
+            with urllib.request.urlopen(req, timeout=20) as r:
+                ctype = r.headers.get("Content-Type", "")
+                return (not ctype) or ctype.lower().startswith("image/")
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404, 410):
+                return False
+            if e.code in (405, 501):  # HEAD 非対応 → GET で確認
+                data = fetch(url, try_n=1, timeout=20)
+                return bool(data) and is_image(data)
+            if e.code in (429, 500, 502, 503) and attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            return False
+        except Exception:
+            if attempt < 2:
+                time.sleep(1.0)
+                continue
+            return False
+    return False
 
 
 def images_from_item_page(code: str) -> list[str]:
@@ -95,31 +134,66 @@ def images_from_item_page(code: str) -> list[str]:
     return out
 
 
-def probe_folder(code: str, numeric_max: int = PROBE_NUMERIC_MAX) -> list[str]:
-    """商品ページが無い/情報不足のときにファイル名を総当たりする。
+def probe_folder(code: str, numeric_max: int = PROBE_NUMERIC_MAX, workers: int = 8) -> list[str]:
+    """接尾辞パターンと連番（1.jpg〜）を総当たりする。
 
-    接尾辞パターンと連番（1.jpg〜）の両方を必ず調べる
-    （接尾辞が見つかっても連番の走査を打ち切らない）。
+    連番は途中の欠番を飛ばすため、打ち切らずに numeric_max まで全走査する
+    （抜け漏れを防ぐ）。HEAD を並列で投げて高速化する。
     """
     base = f"https://image.rakuten.co.jp/{SHOP}/cabinet/{CABINET}/{code}/"
-    found: list[str] = []
+    names = list(PROBE_SUFFIXES) + [f"{i}.jpg" for i in range(1, numeric_max + 1)]
 
-    for name in PROBE_SUFFIXES:
+    def check(name: str) -> str | None:
         u = base + name.format(c=code)
-        if head_ok(u):
-            found.append(u)
+        return u if head_ok(u) else None
 
-    # 連番は「見つかった最大番号 + 8」までで打ち切る（無駄なリクエストを減らす）
-    max_found = 0
-    for i in range(1, numeric_max + 1):
-        if i > max_found + 8:
-            break
-        u = base + f"{i}.jpg"
-        if head_ok(u):
-            found.append(u)
-            max_found = i
-
+    found: list[str] = []
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for u in ex.map(check, names):
+            if u:
+                found.append(u)
     return found
+
+
+def expand_from_found(found_urls: list[str], code: str,
+                      max_n: int = 200, gap: int = 6) -> list[str]:
+    """見つかったファイル名の数字を伸ばして、連番の続きを探す。
+
+    例）sa10899_lp_01.jpg → sa10899_lp_02..99.jpg
+        sa10899_color01.jpg → sa10899_color02..99.jpg
+    """
+    base = f"https://image.rakuten.co.jp/{SHOP}/cabinet/{CABINET}/{code}/"
+    patterns: dict[str, dict[int, int]] = {}
+
+    for u in found_urls:
+        name = u.split("?")[0].rsplit("/", 1)[-1]
+        for m in re.finditer(r"\d+", name):
+            digits = m.group(0)
+            pattern = name[: m.start()] + "{n}" + name[m.end():]
+            widths = patterns.setdefault(pattern, {})
+            widths.setdefault(len(digits), int(digits))
+
+    extra: list[str] = []
+    for pattern, widths in patterns.items():
+        # 単純な連番（N.jpg）は probe_folder が全走査済みなのでスキップ
+        if pattern in ("{n}.jpg", "{n}.jpeg", "{n}.png", "{n}.gif"):
+            continue
+        head_part, tail_part = pattern.split("{n}", 1)
+        for width, start in widths.items():
+            misses = 0
+            n = start + 1
+            while n <= max_n and misses < gap:
+                text = f"{n:0{width}d}" if width > 1 else str(n)
+                u = base + head_part + text + tail_part
+                if u in found_urls:
+                    misses = 0
+                elif head_ok(u):
+                    extra.append(u)
+                    misses = 0
+                else:
+                    misses += 1
+                n += 1
+    return extra
 
 
 def safe_write(path: str, data: bytes) -> None:
@@ -145,8 +219,9 @@ def alias_candidates(code: str) -> list[str]:
 def resolve(code: str, min_images: int = 0, force_probe: bool = False) -> tuple[list[str], str, str]:
     """画像URL・取得元・実際に使ったコードを返す。
 
-    min_images: 商品ページから得られた枚数がこれ未満ならフォルダ走査も行い統合する。
-    force_probe: 商品ページを使わずフォルダ走査のみ（ページが消えた商品向け）。
+    商品ページHTML・命名規則の総当たり・見つかった名前からの連番展開を
+    常に組み合わせて、フォルダ内の画像を漏れなく集める。
+    force_probe: 商品ページを使わず総当たりのみ（ページが消えた商品向け）。
     """
     targets = [code] + alias_candidates(code)
     for i, t in enumerate(targets):
@@ -156,15 +231,14 @@ def resolve(code: str, min_images: int = 0, force_probe: bool = False) -> tuple[
         if not force_probe:
             page_urls = images_from_item_page(t)
 
-        probe_urls: list[str] = []
-        if force_probe or len(page_urls) < max(min_images, 1):
-            probe_urls = probe_folder(t)
-
-        urls = list(dict.fromkeys(page_urls + probe_urls))
+        probe_urls = probe_folder(t)
+        expanded = expand_from_found(list(dict.fromkeys(page_urls + probe_urls)), t)
+        probe_all = list(dict.fromkeys(probe_urls + expanded))
+        urls = list(dict.fromkeys(page_urls + probe_all))
         if not urls:
             continue
 
-        if page_urls and probe_urls:
+        if page_urls and probe_all:
             source = "item-page+probe" + suffix
         elif page_urls:
             source = "item-page" + suffix
@@ -191,7 +265,7 @@ def process_code(code_raw: str, out_root: str, min_images: int = 0,
             skipped += 1
             continue
         data = fetch(u)
-        if not data:
+        if not data or not is_image(data):
             failed += 1
             continue
         safe_write(dst, data)

@@ -1,0 +1,1876 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKI楽天管理ツール | カテゴリ編集</title>
+<style>
+  :root {
+    --bg: #F7F4EF;
+    --panel: #FFFFFF;
+    --line: #E6DFD4;
+    --line-strong: #D6CCBC;
+    --ink: #4A423A;
+    --ink-soft: #7C7268;
+    --muted: #A2978A;
+    --accent: #8A7F70;
+    --accent-dark: #5A5048;
+    --cream: #F2EDE4;
+    --blue: #6C7F94;
+    --green: #6F8468;
+    --amber: #B08A55;
+    --red: #BF6B6B;
+    --shadow: 0 1px 2px rgba(74, 66, 58, .05), 0 8px 24px rgba(74, 66, 58, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--accent-dark); }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 20px;
+    padding: 14px 24px;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 250px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: var(--accent-dark); color: #FBF8F2;
+    font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  .brand .sub { margin: 0; font-size: 11px; color: var(--muted); }
+  .filechips { display: none; }
+  .chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--cream); border: 1px solid #EAE2D6;
+    font-size: 11px; color: var(--ink-soft); white-space: nowrap;
+  }
+  .chip b { font-weight: 600; color: var(--ink); }
+  .chip .mt { color: var(--muted); font-size: 10px; }
+  .chip.missing { background: #FBEDED; border-color: #F0D3D3; color: var(--red); }
+  .chip.upload { background: #EEF3F8; border-color: #D9E4EF; }
+  .topbar .actions { display: flex; gap: 8px; }
+  .toolnav { display: flex; gap: 4px; flex: 1; }
+  .toolnav a {
+    text-decoration: none; color: var(--ink-soft);
+    padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 12px;
+    border: 1px solid transparent;
+  }
+  .toolnav a:hover { color: var(--ink); background: #F6F2EB; }
+  .toolnav a.active {
+    color: var(--accent-dark); background: var(--cream);
+    border-color: var(--line-strong); font-weight: 700;
+  }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    display: flex; gap: 4px;
+    padding: 0 24px;
+    background: rgba(255,255,255,.6);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 71px; z-index: 20;
+    backdrop-filter: blur(8px);
+  }
+  .tabs button {
+    appearance: none; border: 0; background: none; cursor: pointer;
+    padding: 12px 16px 11px; font-size: 13px; color: var(--ink-soft);
+    border-bottom: 2px solid transparent; font-weight: 500;
+  }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.active { color: var(--accent-dark); border-bottom-color: var(--accent-dark); font-weight: 700; }
+  .tabs .badge-dirty {
+    display: none; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    background: #F3D9D9; color: #9C4B4B; font-size: 10px; font-weight: 600;
+  }
+  .tabs .badge-dirty.show { display: inline-block; }
+
+  /* ---------- layout ---------- */
+  main { padding: 22px 24px 64px; max-width: 1440px; margin: 0 auto; }
+  section[hidden] { display: none !important; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-head {
+    display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--ink-soft); font-size: 12px; }
+  .card-head .spacer { flex: 1; }
+  .card-body { padding: 16px 18px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  .hint { color: var(--muted); font-size: 11px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    appearance: none; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff;
+    color: var(--ink); font-size: 12px; font-weight: 600;
+    transition: background .12s, border-color .12s, opacity .12s, transform .05s;
+  }
+  .btn:hover:not(:disabled) { background: #FAF7F2; border-color: var(--accent); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #463E37; border-color: #463E37; }
+  .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn.danger:hover:not(:disabled) { background: #AB5B5B; border-color: #AB5B5B; }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 4px 8px; font-size: 11px; }
+  .btn.icon { padding: 4px 8px; font-size: 11px; color: var(--red); border-color: #EBD3D3; }
+  .btn.icon:hover { background: #FBEDED; border-color: var(--red); }
+
+  /* ---------- form ---------- */
+  input[type="text"], input[type="search"], select {
+    padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff;
+    font-size: 12px; outline: none; min-width: 0;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,127,112,.13); }
+  .search { position: relative; }
+  .search input { padding-left: 28px; width: 260px; }
+  .search::before {
+    content: "⌕"; position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 15px; pointer-events: none;
+  }
+
+  /* ---------- tables ---------- */
+  .table-wrap { overflow: auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th {
+    position: sticky; top: 0; z-index: 2;
+    background: #FAF7F2; color: var(--ink-soft);
+    font-size: 11px; font-weight: 600; text-align: left;
+    padding: 9px 10px; border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td { padding: 6px 10px; border-bottom: 1px solid #F1ECE4; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: #FCFAF6; }
+  .mapping-table input {
+    width: 100%; background: transparent; border-color: transparent;
+    padding: 6px 8px; border-radius: 6px;
+  }
+  .mapping-table input:hover { border-color: #EDE6DA; background: #FDFBF7; }
+  .mapping-table input:focus { background: #fff; }
+  .mapping-table td.num { width: 52px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .mapping-table td.url { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .mapping-table td.act { width: 60px; text-align: right; }
+  .mapping-table tr.dirty td { background: #FFFBF0; }
+  .mapping-table tr.dirty:hover td { background: #FFF8E8; }
+  .scroll-lg { max-height: calc(100vh - 330px); min-height: 280px; }
+  .report-table td, .report-table th { font-size: 11px; }
+  .report-table td.url, .detail-table td.url { color: var(--muted); font-size: 10.5px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  .nowrap { white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- badges ---------- */
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 600; white-space: nowrap;
+    background: #F1EDE6; color: var(--ink-soft); border: 1px solid transparent;
+  }
+  .badge.same { background: #F0EEE9; color: #7B746A; }
+  .badge.add { background: #E8F0F6; color: #4F6B85; }
+  .badge.priority { background: #F8EFDF; color: #99713A; }
+  .badge.removed { background: #F9E5E5; color: #A95656; }
+  .badge.unmapped { background: #fff; color: #A95656; border-color: #E4BDBD; }
+  .badge.ok { background: #E9F0E4; color: #5C7853; }
+  .badge.ng { background: #F9E5E5; color: #A95656; }
+  .badge.upload { background: #E8F0F6; color: #4F6B85; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stat {
+    border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px;
+    background: #FCFAF6;
+  }
+  .stat .label { font-size: 11px; color: var(--ink-soft); }
+  .stat .value { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .stat .note { font-size: 10.5px; color: var(--muted); }
+  .stat.emphasis { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .stat.emphasis .label, .stat.emphasis .note { color: #D8CFC4; }
+  .stat.warn { background: #FBF3E6; border-color: #EEDFC4; }
+  .stat.danger { background: #FBEDED; border-color: #F0D5D5; }
+  .stat.info { background: #EEF3F8; border-color: #DCE6EF; }
+
+  /* ---------- misc ---------- */
+  .banner {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 11px 14px; border-radius: 10px; font-size: 12px;
+    border: 1px solid; margin-bottom: 14px;
+  }
+  .banner.ok { background: #F1F6ED; border-color: #D9E5D1; color: #4F6B47; }
+  .banner.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+  .banner.info { background: #F3F6FA; border-color: #DDE6EF; color: #4F6478; }
+  .banner .t { font-weight: 700; }
+  .form-errors {
+    display: none; margin-bottom: 12px; padding: 10px 14px;
+    border-radius: 10px; background: #FBEDED; border: 1px solid #EFD2D2; color: #9C4B4B;
+    font-size: 12px; white-space: pre-wrap;
+  }
+  .form-errors.show { display: block; }
+  .empty {
+    padding: 48px 20px; text-align: center; color: var(--muted);
+  }
+  .empty .big { font-size: 28px; margin-bottom: 6px; opacity: .55; }
+
+  /* ---------- save bar ---------- */
+  .savebar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .savebar .sb-label { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+  .savebar input[type="text"] { flex: 1; min-width: 240px; font-size: 12px; }
+  .savebar .hint { font-size: 11px; }
+  .savebar #saveDirStatus { color: var(--green); word-break: break-all; }
+
+  /* ---------- items tab ---------- */
+  .fileload-card { margin-bottom: 16px; }
+  .apicat-card { margin-bottom: 16px; }
+  .cat-summary { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .cat-table td { font-size: 11.5px; }
+  .cat-table td.cat-name { white-space: nowrap; }
+  .fileload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fileload-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: #FCFAF6;
+  }
+  .fileload-row .fl-label { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: 1px; }
+  .fileload-row .fl-label b { font-size: 12px; font-weight: 700; }
+  .fileload-row .fl-label .srcname { font-size: 11px; color: var(--ink-soft); word-break: break-all; }
+  .fileload-row .fl-meta { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .dropzone {
+    margin-top: 10px; padding: 12px; text-align: center;
+    border: 1.5px dashed var(--line-strong); border-radius: 10px;
+    color: var(--muted); font-size: 11.5px;
+    transition: border-color .12s, background .12s, color .12s;
+  }
+  .dropzone.dragover { border-color: var(--accent); background: #FAF7F2; color: var(--ink); }
+  .fileload-row.dragover { border-color: var(--accent); background: #FAF7F2; }
+  .items-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .items-layout .card + .card { margin-top: 0; }
+  .item-list { max-height: calc(100vh - 300px); overflow: auto; padding: 6px; }
+  .item-row {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    padding: 9px 11px; border-radius: 9px; border: 1px solid transparent;
+    background: none; margin-bottom: 2px;
+  }
+  .item-row:hover { background: #FAF7F2; }
+  .item-row.active { background: var(--cream); border-color: #E4DACA; }
+  .item-row .line1 { display: flex; align-items: center; gap: 6px; }
+  .item-row .iid { font-weight: 700; font-size: 12px; }
+  .item-row .name {
+    display: block; color: var(--ink-soft); font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .item-row .counts { display: flex; gap: 4px; margin-top: 3px; }
+  .item-row .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-left: auto; }
+  .detail-head { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .detail-head .iid { font-size: 11px; color: var(--muted); }
+  .detail-head h2 { margin: 1px 0 4px; font-size: 16px; }
+  .detail-head .prodname { color: var(--ink-soft); font-size: 11.5px; max-height: 3.2em; overflow: auto; }
+  .summary-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 18px 0; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 18px 18px; }
+  .detail-grid h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; }
+  .detail-grid h3 span { font-weight: 400; color: var(--muted); margin-left: 4px; }
+  .detail-table td { font-size: 11px; }
+
+  /* ---------- preview ---------- */
+  .preview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .unmapped-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .section-title { font-size: 12px; font-weight: 700; margin: 18px 0 8px; }
+  .section-title:first-child { margin-top: 0; }
+  .apply-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 16px 18px; border-top: 1px solid var(--line);
+    background: #FCFAF6; border-radius: 0 0 14px 14px;
+  }
+  .apply-bar .note { color: var(--ink-soft); font-size: 11.5px; flex: 1; }
+  .apply-result { margin-top: 14px; }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px);
+    background: var(--accent-dark); color: #fff; padding: 10px 18px;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    z-index: 100; max-width: 80vw; text-align: center;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.error { background: var(--red); }
+  #toast.success { background: #5F7757; }
+
+  .loading { opacity: .55; pointer-events: none; }
+  .skeleton { color: var(--muted); padding: 32px; text-align: center; }
+
+  @media (max-width: 980px) {
+    .items-layout { grid-template-columns: 1fr; }
+    .fileload-grid { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+    .filechips { display: none; }
+    .topbar { gap: 12px; }
+    .brand { min-width: 0; }
+  }
+  @media (max-width: 720px) {
+    main { padding: 14px 12px 48px; }
+    .topbar { padding: 10px 12px; }
+    .tabs { padding: 0 8px; top: 62px; }
+    .tabs button { padding: 11px 8px; font-size: 12px; }
+    .search input { width: 100%; }
+    .search { flex: 1; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">AKI</div>
+      <div>
+        <h1>AKI楽天管理ツール</h1>
+        <p class="sub">aki-select 管理ツール / カテゴリ編集</p>
+      </div>
+    </div>
+    <nav class="toolnav">
+      <a href="/" class="active">カテゴリ編集</a>
+      <a href="/image">COCOMOMO画像ダウンロード</a>
+      <a href="/item-edit">商品編集</a>
+    </nav>
+    <div class="filechips" id="fileChips" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="btnReload" title="ファイルを読み直す">再読み込み</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" data-tab="mapping" class="active">① カテゴリ対応表<span class="badge-dirty" id="dirtyBadge">未保存</span></button>
+    <button type="button" data-tab="items">② 商品カテゴリ</button>
+    <button type="button" data-tab="preview">③ カテゴリ変換</button>
+  </nav>
+
+  <main>
+    <div class="savebar" id="saveBar">
+      <span class="sb-label">保存先</span>
+      <input type="text" id="saveDir" placeholder="未指定（ブラウザのダウンロード）" spellcheck="false">
+      <button type="button" class="btn small" id="btnPickFolder">フォルダを選択</button>
+      <button type="button" class="btn small ghost" id="btnClearDir" hidden>解除</button>
+      <span class="hint" id="saveDirHint">未指定の場合はブラウザのダウンロード先に保存します</span>
+      <span class="hint" id="saveDirStatus"></span>
+    </div>
+
+    <!-- ================= 対応表 ================= -->
+    <section id="tab-mapping">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>カテゴリ対応表</h2>
+            <p>category.xlsx を読み込んで表示します。COCOMOMO のカテゴリID を AKI（aki-select）のカテゴリID に変換する対応表です。行の追加・編集・削除ができます。</p>
+          </div>
+          <div class="spacer"></div>
+          <div class="toolbar">
+            <div class="search"><input type="search" id="mappingFilter" placeholder="カテゴリ名・IDで絞り込み"></div>
+            <button type="button" class="btn" id="btnAddRow">+ 行を追加</button>
+            <button type="button" class="btn primary" id="btnSaveMapping" disabled>対応表を保存</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="fileload-row" id="mappingDrop" style="margin-bottom:12px;">
+            <div class="fl-label">
+              <b>category.xlsx <span class="badge" id="srcMappingBadge">ツールのファイル</span></b>
+              <span class="srcname" id="srcMappingName">category.xlsx</span>
+            </div>
+            <div class="fl-meta" id="srcMappingMeta"></div>
+            <label class="btn small">xlsxを読み込む<input type="file" id="fileMapping" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+            <button type="button" class="btn small ghost" id="clearMapping" hidden>解除</button>
+            <a class="btn small ghost" href="/api/export/mapping.xlsx" download id="btnExportMapping" data-export="mapping" hidden>xlsxダウンロード</a>
+            <span class="hint">ドロップ可</span>
+          </div>
+          <div class="form-errors" id="mappingErrors"></div>
+          <div class="hint" style="margin-bottom:8px;">
+            NO. は保存時に 1 から振り直されます。階層の区切りは <code>¥</code> / <code>\</code> どちらでも可（比較時に正規化）。
+          </div>
+          <div class="table-wrap scroll-lg">
+            <table class="mapping-table">
+              <thead>
+                <tr>
+                  <th>NO.</th>
+                  <th>表示先カテゴリ</th>
+                  <th>カテゴリ(COCOMOMO)</th>
+                  <th>カテゴリ(AKI)</th>
+                  <th>AKI URL</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="mappingBody"></tbody>
+            </table>
+          </div>
+          <div class="hint" style="margin-top:10px;" id="mappingFooter"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 商品 ================= -->
+    <section id="tab-items" hidden>
+      <div class="card fileload-card">
+        <div class="card-head">
+          <div>
+            <h2>CSVファイルの読み込み</h2>
+            <p>RMSからダウンロードしたCSVをそのまま読み込めます（cp932 / UTF-8 自動判定）。読み込んだ内容が商品一覧・プレビュー・適用に使われます。</p>
+          </div>
+        </div>
+        <div class="card-body" style="padding:14px 18px;">
+          <div class="fileload-grid">
+            <div class="fileload-row">
+              <div class="fl-label">
+                <b>AKI商品カテゴ一覧 <span class="badge" id="srcAkiBadge">ツールのファイル</span></b>
+                <span class="srcname" id="srcAkiName">-</span>
+              </div>
+              <div class="fl-meta" id="srcAkiMeta"></div>
+              <label class="btn small">ファイルを選択<input type="file" id="fileAki" accept=".csv,text/csv" hidden></label>
+              <button type="button" class="btn small ghost" id="clearAki" hidden>解除</button>
+            </div>
+            <div class="fileload-row">
+              <div class="fl-label">
+                <b>COCOMOMO商品カテゴ一覧 <span class="badge" id="srcCocoBadge">ツールのファイル</span></b>
+                <span class="srcname" id="srcCocoName">-</span>
+              </div>
+              <div class="fl-meta" id="srcCocoMeta"></div>
+              <label class="btn small">ファイルを選択<input type="file" id="fileCoco" accept=".csv,text/csv" hidden></label>
+              <button type="button" class="btn small ghost" id="clearCoco" hidden>解除</button>
+            </div>
+          </div>
+          <div class="dropzone" id="dropzone">ここにCSVをドラッグ＆ドロップ（AKI商品カテゴ一覧 / COCOMOMO商品カテゴ一覧 を自動判定）</div>
+        </div>
+      </div>
+
+      <div class="card apicat-card">
+        <div class="card-head">
+          <div>
+            <h2>商品Category一覧（item-cat.csv） <span class="badge" id="rakutenKeyBadge">確認中</span></h2>
+            <p>RMS API から商品カテゴリ一覧（item-cat.csv）を取得します。<span id="rakutenMeta" class="hint"></span></p>
+          </div>
+          <div class="spacer"></div>
+          <div class="toolbar">
+            <div class="search"><input type="search" id="catFilter" placeholder="商品番号・商品名・カテゴリで絞り込み" hidden></div>
+            <button type="button" class="btn" id="btnFetchCategories">APIから取得</button>
+            <a class="btn ghost" href="/api/rakuten/categories.csv" download data-export="categories" id="btnDownloadCategories" hidden>item-cat.csvダウンロード</a>
+          </div>
+        </div>
+        <div class="card-body" id="catBody">
+          <div class="empty" id="catEmpty">
+            <div class="big">API</div>
+            「APIから取得」を押すと、AKI楽天店の商品カテゴリ一覧（item-cat.csv）を取得します。<br>
+            <span class="hint">取得結果は item-cat.csv（cp932）でダウンロードできます。</span>
+          </div>
+          <div id="catResult" hidden></div>
+        </div>
+      </div>
+
+      <div class="card apicat-card">
+        <div class="card-head">
+          <div>
+            <h2>COCOMOMO商品Category一覧（item-cat.csv） <span class="badge" id="cocomoKeyBadge">確認中</span></h2>
+            <p>RMS API からCOCOMOMO（sljapan1）の商品カテゴリ一覧（item-cat.csv）を取得します。<span id="cocomoMeta" class="hint"></span></p>
+          </div>
+          <div class="spacer"></div>
+          <div class="toolbar">
+            <div class="search"><input type="search" id="cocomoCatFilter" placeholder="商品番号・商品名・カテゴリで絞り込み" hidden></div>
+            <button type="button" class="btn" id="btnFetchCocomoCategories">APIから取得</button>
+            <a class="btn ghost" href="/api/rakuten/cocomo-categories.csv" download data-export="cocomo-categories" id="btnDownloadCocomoCategories" hidden>item-cat.csvダウンロード</a>
+          </div>
+        </div>
+        <div class="card-body" id="cocomoCatBody">
+          <div class="empty" id="cocomoCatEmpty">
+            <div class="big">API</div>
+            「APIから取得」を押すと、COCOMOMO（sljapan1）の商品カテゴリ一覧（item-cat.csv）を取得します。<br>
+            <span class="hint">取得結果は item-cat_cocomomo.csv（cp932）でダウンロードできます。取得に数分かかります。</span>
+          </div>
+          <div id="cocomoCatResult" hidden></div>
+        </div>
+      </div>
+
+      <div class="items-layout">
+        <div class="card">
+          <div class="card-head">
+            <div style="flex:1;">
+              <h2>商品一覧 <span class="hint" id="itemCount"></span></h2>
+              <p>商品番号・商品名・カテゴリ名で検索</p>
+            </div>
+          </div>
+          <div class="card-body" style="padding:10px 12px;">
+            <div class="search" style="margin-bottom:8px;"><input type="search" id="itemFilter" placeholder="例: sa10886 / トップス"></div>
+            <div class="item-list" id="itemList"><div class="skeleton">読み込み中…</div></div>
+          </div>
+        </div>
+        <div class="card" id="itemDetailCard">
+          <div class="empty" id="itemDetailEmpty">
+            <div class="big">☰</div>
+            左の一覧から商品を選択してください
+          </div>
+          <div id="itemDetail" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= プレビュー ================= -->
+    <section id="tab-preview" hidden>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>カテゴリ変換プレビュー</h2>
+            <p>読み込んだ COCOMOMO のカテゴリ割当を AKI のカテゴリへ変換し、<b>書き込み前に</b>結果を確認します。</p>
+          </div>
+          <div class="spacer"></div>
+          <div class="toolbar">
+            <button type="button" class="btn" id="btnPreview">プレビュー実行</button>
+            <a class="btn ghost" href="/api/report.csv" download id="btnDownloadReport" data-export="report" hidden>レポートCSV</a>
+          </div>
+        </div>
+        <div class="card-body" id="previewBody">
+          <div class="empty">
+            <div class="big">▶</div>
+            「プレビュー実行」を押すと、追加・統合・削除される行を確認できます。<br>
+            <span class="hint">先に ① category.xlsx と ② AKI商品カテゴ一覧 / COCOMOMO商品カテゴ一覧 を読み込んでください。書き込みは行いません。</span>
+          </div>
+        </div>
+        <div class="apply-bar" id="applyBar" hidden>
+          <div class="note" id="applyNote"></div>
+          <a class="btn ghost" href="/api/export/aki.csv" download id="btnExportAki" data-export="aki" hidden>展開結果CSV</a>
+          <button type="button" class="btn danger" id="btnApply">item-cat_aki.csv に適用</button>
+          <button type="button" class="btn primary" id="btnApplyApi">APIでaki楽天に適用</button>
+        </div>
+      </div>
+      <div id="applyResult"></div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var state = {
+    meta: null,
+    mapping: [],
+    mappingDirty: false,
+    filter: "",
+    itemsLoaded: false,
+    items: [],
+    itemQuery: "",
+    selectedId: null,
+    detail: null,
+    categories: null,
+    categoriesMeta: null,
+    catQuery: "",
+    cocomoCategories: null,
+    cocomoCategoriesMeta: null,
+    cocomoCatQuery: "",
+    preview: null,
+    reportQuery: "",
+    reportKind: "all",
+    applied: null,
+    busy: false
+  };
+
+  var els = {
+    fileChips: $("#fileChips"),
+    saveDir: $("#saveDir"),
+    btnPickFolder: $("#btnPickFolder"),
+    btnClearDir: $("#btnClearDir"),
+    saveDirHint: $("#saveDirHint"),
+    saveDirStatus: $("#saveDirStatus"),
+    mappingBody: $("#mappingBody"),
+    mappingFilter: $("#mappingFilter"),
+    mappingFooter: $("#mappingFooter"),
+    mappingErrors: $("#mappingErrors"),
+    srcMappingBadge: $("#srcMappingBadge"),
+    srcMappingName: $("#srcMappingName"),
+    srcMappingMeta: $("#srcMappingMeta"),
+    clearMapping: $("#clearMapping"),
+    fileMapping: $("#fileMapping"),
+    mappingDrop: $("#mappingDrop"),
+    btnExportMapping: $("#btnExportMapping"),
+    saveBtn: $("#btnSaveMapping"),
+    addRowBtn: $("#btnAddRow"),
+    dirtyBadge: $("#dirtyBadge"),
+    itemList: $("#itemList"),
+    itemCount: $("#itemCount"),
+    itemFilter: $("#itemFilter"),
+    srcAkiBadge: $("#srcAkiBadge"),
+    srcAkiName: $("#srcAkiName"),
+    srcAkiMeta: $("#srcAkiMeta"),
+    srcCocoBadge: $("#srcCocoBadge"),
+    srcCocoName: $("#srcCocoName"),
+    srcCocoMeta: $("#srcCocoMeta"),
+    clearAki: $("#clearAki"),
+    clearCoco: $("#clearCoco"),
+    fileAki: $("#fileAki"),
+    fileCoco: $("#fileCoco"),
+    dropzone: $("#dropzone"),
+    rakutenKeyBadge: $("#rakutenKeyBadge"),
+    rakutenMeta: $("#rakutenMeta"),
+    catFilter: $("#catFilter"),
+    btnFetchCategories: $("#btnFetchCategories"),
+    btnDownloadCategories: $("#btnDownloadCategories"),
+    catEmpty: $("#catEmpty"),
+    catResult: $("#catResult"),
+    cocomoKeyBadge: $("#cocomoKeyBadge"),
+    cocomoMeta: $("#cocomoMeta"),
+    cocomoCatFilter: $("#cocomoCatFilter"),
+    btnFetchCocomoCategories: $("#btnFetchCocomoCategories"),
+    btnDownloadCocomoCategories: $("#btnDownloadCocomoCategories"),
+    cocomoCatEmpty: $("#cocomoCatEmpty"),
+    cocomoCatResult: $("#cocomoCatResult"),
+    btnExportAki: $("#btnExportAki"),
+    detailEmpty: $("#itemDetailEmpty"),
+    detail: $("#itemDetail"),
+    previewBody: $("#previewBody"),
+    applyBar: $("#applyBar"),
+    applyNote: $("#applyNote"),
+    applyBtn: $("#btnApply"),
+    applyBtnApi: $("#btnApplyApi"),
+    applyResult: $("#applyResult"),
+    previewBtn: $("#btnPreview"),
+    downloadReport: $("#btnDownloadReport"),
+    reloadBtn: $("#btnReload")
+  };
+
+  // ---------------------------------------------------------------- utils
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function truncate(s, n) {
+    s = String(s || "");
+    return s.length > n ? s.slice(0, n) + "…" : s;
+  }
+
+  function fmtNum(n) {
+    return Number(n || 0).toLocaleString("ja-JP");
+  }
+
+  var toastTimer = null;
+  function toast(msg, type) {
+    var t = $("#toast");
+    t.textContent = msg;
+    t.className = "show " + (type || "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ""; }, type === "error" ? 5200 : 3000);
+  }
+
+  function setBusy(on) {
+    state.busy = !!on;
+    document.body.classList.toggle("loading", !!on);
+  }
+
+  function debounce(fn, ms) {
+    var timer = null;
+    return function () {
+      var args = arguments, self = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(self, args); }, ms);
+    };
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    var init = {
+      method: opts.method || "GET",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store"
+    };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    var res = await fetch(path, init);
+    var ct = res.headers.get("content-type") || "";
+    var body;
+    if (ct.indexOf("application/json") >= 0) {
+      body = await res.json();
+    } else {
+      body = await res.text();
+    }
+    if (!res.ok) {
+      var msg = (body && body.error) ? body.error : ("HTTP " + res.status);
+      throw new Error(msg);
+    }
+    return body;
+  }
+
+  // ---------------------------------------------------------------- save folder
+  var SAVE_DIR_KEY = "categoryTool.saveDir";
+
+  function setSaveDir(path) {
+    var v = String(path || "").trim();
+    els.saveDir.value = v;
+    try {
+      if (v) localStorage.setItem(SAVE_DIR_KEY, v);
+      else localStorage.removeItem(SAVE_DIR_KEY);
+    } catch (e) { /* localStorage 不可でも動作継続 */ }
+    els.btnClearDir.hidden = !v;
+    els.saveDirHint.textContent = v
+      ? "指定したフォルダへ直接保存します"
+      : "未指定の場合はブラウザのダウンロード先に保存します";
+    els.saveDirStatus.textContent = "";
+  }
+
+  function loadSaveDir() {
+    try {
+      setSaveDir(localStorage.getItem(SAVE_DIR_KEY) || "");
+    } catch (e) {
+      setSaveDir("");
+    }
+  }
+
+  async function pickSaveFolder() {
+    setBusy(true);
+    try {
+      var res = await api("/api/pick-folder", { method: "POST", body: {} });
+      if (res.canceled) return;
+      if (res.path) {
+        setSaveDir(res.path);
+        toast("保存先: " + res.path, "success");
+      }
+    } catch (err) {
+      toast("フォルダを選択できませんでした: " + err.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveToFolder(kind) {
+    var dir = els.saveDir.value.trim();
+    setBusy(true);
+    try {
+      var res = await api("/api/save-export", { method: "POST", body: { kind: kind, dir: dir } });
+      els.saveDirStatus.textContent = "保存: " + res.path;
+      toast("保存しました: " + res.path, "success");
+    } catch (err) {
+      els.saveDirStatus.textContent = "";
+      toast("保存できませんでした: " + err.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function interceptExport(e, kind) {
+    if (!els.saveDir.value.trim()) return; // 未指定なら通常のダウンロード
+    e.preventDefault();
+    saveToFolder(kind);
+  }
+
+  // ---------------------------------------------------------------- files
+  function fileChip(label, info, detail, opts) {
+    opts = opts || {};
+    if (!opts.upload && (!info || !info.exists)) {
+      return '<span class="chip missing"><b>' + esc(label) + '</b> 見つかりません</span>';
+    }
+    var cls = "chip" + (opts.upload ? " upload" : "");
+    var title = opts.title || (info && info.path) || "";
+    var time = opts.time || (info && info.mtime) || "";
+    return '<span class="' + cls + '" title="' + esc(title) + '"><b>' + esc(label) + '</b> ' +
+      esc(detail) + (time ? '<span class="mt">' + esc(time) + '</span>' : '') + '</span>';
+  }
+
+  function missingChip(label) {
+    return '<span class="chip missing"><b>' + esc(label) + '</b> 未読み込み</span>';
+  }
+
+  function renderChips() {
+    var m = state.meta;
+    if (!m) return;
+    var mapping = m.mapping, aki = m.data.aki, coco = m.data.coco, f = m.files;
+    var srcA = m.sources ? m.sources.aki : null;
+    var srcC = m.sources ? m.sources.coco : null;
+    var srcM = m.sources ? m.sources.mapping : null;
+    var akiUp = !!(srcA && srcA.type === "upload");
+    var cocoUp = !!(srcC && srcC.type === "upload");
+    var mapUp = !!(srcM && srcM.type === "upload");
+    els.fileChips.innerHTML = [
+      mapUp ? fileChip("読込 " + truncate(srcM.name, 12), f.mapping, fmtNum(mapping.count) + "行",
+        { upload: true, title: "画面から読み込み: " + srcM.name, time: srcM.loaded_at })
+        : (srcM && srcM.type === "missing" ? missingChip("対応表") : fileChip("対応表", f.mapping, fmtNum(mapping.count) + "行")),
+      akiUp ? fileChip("読込 " + truncate(srcA.name, 12), f.aki,
+        fmtNum(aki.items) + "商品 / " + fmtNum(aki.rows) + "行",
+        { upload: true, title: "画面から読み込み: " + srcA.name, time: srcA.loaded_at })
+        : (srcA && srcA.type === "missing" ? missingChip("AKI商品カテゴ一覧") : fileChip("item-cat_aki", f.aki,
+          fmtNum(aki.items) + "商品 / " + fmtNum(aki.rows) + "行")),
+      cocoUp ? fileChip("読込 " + truncate(srcC.name, 12), f.coco,
+        fmtNum(coco.items) + "商品 / " + fmtNum(coco.rows) + "行",
+        { upload: true, title: "画面から読み込み: " + srcC.name, time: srcC.loaded_at })
+        : (srcC && srcC.type === "missing" ? missingChip("COCOMOMO商品カテゴ一覧") : fileChip("cocomomo", f.coco,
+          fmtNum(coco.items) + "商品 / " + fmtNum(coco.rows) + "行"))
+    ].join("");
+  }
+
+  function renderSources() {
+    var m = state.meta;
+    if (!m || !m.sources) return;
+    [
+      ["mapping", els.srcMappingBadge, els.srcMappingName, els.srcMappingMeta, els.clearMapping],
+      ["aki", els.srcAkiBadge, els.srcAkiName, els.srcAkiMeta, els.clearAki],
+      ["coco", els.srcCocoBadge, els.srcCocoName, els.srcCocoMeta, els.clearCoco]
+    ].forEach(function (d) {
+      var kind = d[0];
+      var src = m.sources[kind] || {};
+      var isUp = src.type === "upload";
+      var isMissing = src.type === "missing";
+      d[1].textContent = isUp ? "読み込み中" : (isMissing ? "未読み込み" : "ツールのファイル");
+      d[1].className = "badge" + (isUp ? " upload" : (isMissing ? " ng" : ""));
+      d[2].textContent = isMissing ? "画面から読み込んでください" : (src.name || src.path || "-");
+      d[4].hidden = !isUp;
+      if (isMissing) {
+        d[3].textContent = "";
+        if (kind === "mapping") {
+          els.btnExportMapping.hidden = true;
+          els.saveBtn.textContent = "対応表を保存";
+        }
+        return;
+      }
+      var metaText;
+      if (kind === "mapping") {
+        metaText = fmtNum(m.mapping.count) + "行 ・ xlsx";
+        els.btnExportMapping.hidden = false;
+        els.saveBtn.textContent = isUp ? "対応表を反映" : "対応表を保存";
+      } else {
+        var counts = m.data[kind] || {};
+        metaText = fmtNum(counts.rows) + "行 / " + fmtNum(counts.items) + "商品 ・ " +
+          (src.encoding || counts.encoding || "");
+      }
+      if (isUp && (src.updated_at || src.loaded_at)) {
+        metaText += " ・ " + (src.updated_at ? "更新 " + src.updated_at : src.loaded_at);
+      }
+      d[3].textContent = metaText;
+    });
+    renderRakutenStatus();
+    renderCocomoStatus();
+  }
+
+  function daysUntil(dateStr) {
+    var d = new Date(String(dateStr || "") + "T00:00:00");
+    if (isNaN(d.getTime())) return null;
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((d.getTime() - today.getTime()) / 86400000);
+  }
+
+  function renderRakutenStatus() {
+    var r = state.meta && state.meta.rakuten;
+    if (!r) {
+      els.rakutenKeyBadge.textContent = "確認中";
+      els.rakutenKeyBadge.className = "badge";
+      els.rakutenMeta.textContent = "";
+      return;
+    }
+    if (r.configured) {
+      els.rakutenKeyBadge.textContent = "APIキー設定済み";
+      els.rakutenKeyBadge.className = "badge ok";
+      var parts = [];
+      if (r.expires) {
+        var left = daysUntil(r.expires);
+        var note = "";
+        if (left !== null) note = left < 0 ? "（期限切れ）" : "（あと " + left + "日）";
+        parts.push("ライセンス期限: " + r.expires + note);
+      }
+      if (state.categoriesMeta) {
+        parts.push("表示中: " + fmtNum(state.categoriesMeta.count) + "行 / " + fmtNum(state.categoriesMeta.items) + "商品 ・ 取得 " + state.categoriesMeta.fetched_at);
+      } else if (r.cached) {
+        parts.push("取得済み: " + fmtNum(r.count) + "行 / " + fmtNum(r.items) + "商品（再取得できます）");
+      }
+      els.rakutenMeta.textContent = parts.length ? " " + parts.join(" ・ ") : "";
+    } else {
+      els.rakutenKeyBadge.textContent = "APIキー未設定";
+      els.rakutenKeyBadge.className = "badge ng";
+      els.rakutenMeta.textContent = " rakuten-api.json に serviceSecret / licenseKey を設定してください";
+    }
+  }
+
+  function renderCategories() {
+    if (!state.categoriesMeta || !state.categories) return;
+    var meta = state.categoriesMeta;
+    var q = state.catQuery.trim().toLowerCase();
+    var rows = state.categories.filter(function (r) {
+      if (!q) return true;
+      return (r[1] + " " + r[2] + " " + r[3] + " " + r[5]).toLowerCase().indexOf(q) >= 0;
+    });
+
+    var summary = '<div class="cat-summary">' +
+      '<span class="badge ok">全 ' + fmtNum(meta.count) + '行</span>' +
+      '<span class="badge">' + fmtNum(meta.items) + '商品</span>' +
+      '<span class="badge">' + fmtNum(meta.categories) + 'カテゴリ</span>' +
+      (q ? '<span class="badge add">絞り込み ' + fmtNum(rows.length) + '行</span>' : '') +
+      '<span class="hint">取得: ' + esc(meta.fetched_at) +
+        (meta.expires ? ' ・ ライセンス期限: ' + esc(meta.expires) : '') + '</span>' +
+    '</div>' +
+    (meta.priority_note ? '<div class="banner info" style="margin:8px 0;"><div>' + esc(meta.priority_note) + '</div></div>' : '');
+
+    var body = rows.map(function (r) {
+      return '<tr>' +
+        '<td class="mono">' + esc(r[1]) + '</td>' +
+        '<td class="cat-name">' + esc(truncate(r[2], 60)) + '</td>' +
+        '<td>' + esc(r[3]) + '</td>' +
+        '<td class="mono">' + esc(r[4]) + '</td>' +
+        '<td class="mono url">' + esc(r[5]) + '</td>' +
+      '</tr>';
+    }).join("") || '<tr><td colspan="5"><div class="empty">該当する商品がありません</div></td></tr>';
+
+    els.catResult.innerHTML = summary +
+      '<div class="table-wrap" style="max-height:420px;overflow:auto;">' +
+        '<table class="report-table cat-table"><thead><tr>' +
+          '<th>商品管理番号</th><th>商品名</th><th>表示先カテゴリ</th><th>優先度</th><th>URL</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table>' +
+      '</div>';
+  }
+
+  async function fetchCategories() {
+    setBusy(true);
+    els.btnFetchCategories.disabled = true;
+    els.catEmpty.hidden = true;
+    els.catResult.hidden = false;
+    els.catResult.innerHTML = '<div class="skeleton">APIから商品カテゴリを取得中…（数十秒かかります）</div>';
+    try {
+      var res = await api("/api/rakuten/categories", { method: "POST", body: {} });
+      state.categories = res.rows || [];
+      state.categoriesMeta = res;
+      if (state.meta) {
+        state.meta.rakuten = state.meta.rakuten || {};
+        state.meta.rakuten.cached = true;
+        state.meta.rakuten.cached_at = res.fetched_at;
+        state.meta.rakuten.count = res.count;
+        state.meta.rakuten.items = res.items;
+        state.meta.rakuten.categories = res.categories;
+        state.meta.rakuten.expires = res.expires;
+      }
+      els.catFilter.hidden = false;
+      els.btnDownloadCategories.hidden = false;
+      renderCategories();
+      renderRakutenStatus();
+      toast("商品カテゴリを取得しました（" + fmtNum(res.count) + "行）", "success");
+    } catch (err) {
+      state.categories = null;
+      state.categoriesMeta = null;
+      els.catResult.innerHTML = '<div class="banner ng"><div><span class="t">商品カテゴリを取得できませんでした</span><br>' +
+        esc(err.message) + '</div></div>';
+      els.catFilter.hidden = true;
+      els.btnDownloadCategories.hidden = true;
+      toast("商品カテゴリを取得できませんでした", "error");
+    } finally {
+      els.btnFetchCategories.disabled = false;
+      setBusy(false);
+    }
+  }
+
+  function renderCocomoStatus() {
+    if (!state.cocomoCategoriesMeta) {
+      els.cocomoKeyBadge.textContent = "未取得";
+      els.cocomoKeyBadge.className = "badge";
+      els.cocomoMeta.textContent = "";
+      return;
+    }
+    els.cocomoKeyBadge.textContent = "APIキー設定済み";
+    els.cocomoKeyBadge.className = "badge ok";
+    var m = state.cocomoCategoriesMeta;
+    els.cocomoMeta.textContent = " 表示中: " + fmtNum(m.count) + "行 / " + fmtNum(m.items) + "商品 ・ 取得 " + m.fetched_at;
+  }
+
+  function renderCocomoCategories() {
+    if (!state.cocomoCategoriesMeta || !state.cocomoCategories) return;
+    var meta = state.cocomoCategoriesMeta;
+    var q = state.cocomoCatQuery.trim().toLowerCase();
+    var rows = state.cocomoCategories.filter(function (r) {
+      if (!q) return true;
+      return (r[1] + " " + r[2] + " " + r[3] + " " + r[5]).toLowerCase().indexOf(q) >= 0;
+    });
+
+    var summary = '<div class="cat-summary">' +
+      '<span class="badge ok">全 ' + fmtNum(meta.count) + '行</span>' +
+      '<span class="badge">' + fmtNum(meta.items) + '商品</span>' +
+      '<span class="badge">' + fmtNum(meta.categories) + 'カテゴリ</span>' +
+      (q ? '<span class="badge add">絞り込み ' + fmtNum(rows.length) + '行</span>' : '') +
+      '<span class="hint">取得: ' + esc(meta.fetched_at) +
+        (meta.expires ? ' ・ ライセンス期限: ' + esc(meta.expires) : '') + '</span>' +
+    '</div>' +
+    (meta.priority_note ? '<div class="banner info" style="margin:8px 0;"><div>' + esc(meta.priority_note) + '</div></div>' : '');
+
+    var body = rows.map(function (r) {
+      return '<tr>' +
+        '<td class="mono">' + esc(r[1]) + '</td>' +
+        '<td class="cat-name">' + esc(truncate(r[2], 60)) + '</td>' +
+        '<td>' + esc(r[3]) + '</td>' +
+        '<td class="mono">' + esc(r[4]) + '</td>' +
+        '<td class="mono url">' + esc(r[5]) + '</td>' +
+      '</tr>';
+    }).join("") || '<tr><td colspan="5"><div class="empty">該当する商品がありません</div></td></tr>';
+
+    els.cocomoCatResult.innerHTML = summary +
+      '<div class="table-wrap" style="max-height:420px;overflow:auto;">' +
+        '<table class="report-table cat-table"><thead><tr>' +
+          '<th>商品管理番号</th><th>商品名</th><th>表示先カテゴリ</th><th>優先度</th><th>URL</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table>' +
+      '</div>';
+  }
+
+  async function fetchCocomoCategories() {
+    setBusy(true);
+    els.btnFetchCocomoCategories.disabled = true;
+    els.cocomoCatEmpty.hidden = true;
+    els.cocomoCatResult.hidden = false;
+    els.cocomoCatResult.innerHTML = '<div class="skeleton">APIからCOCOMOMO商品カテゴリを取得中…（数分かかります）</div>';
+    try {
+      var res = await api("/api/rakuten/cocomo-categories", { method: "POST", body: {} });
+      state.cocomoCategories = res.rows || [];
+      state.cocomoCategoriesMeta = res;
+      els.cocomoCatFilter.hidden = false;
+      els.btnDownloadCocomoCategories.hidden = false;
+      renderCocomoCategories();
+      renderCocomoStatus();
+      toast("COCOMOMO商品カテゴリを取得しました（" + fmtNum(res.count) + "行）", "success");
+    } catch (err) {
+      state.cocomoCategories = null;
+      state.cocomoCategoriesMeta = null;
+      els.cocomoCatResult.innerHTML = '<div class="banner ng"><div><span class="t">COCOMOMO商品カテゴリを取得できませんでした</span><br>' +
+        esc(err.message) + '</div></div>';
+      els.cocomoCatFilter.hidden = true;
+      els.btnDownloadCocomoCategories.hidden = true;
+      toast("COCOMOMO商品カテゴリを取得できませんでした", "error");
+    } finally {
+      els.btnFetchCocomoCategories.disabled = false;
+      setBusy(false);
+    }
+  }
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var s = String(reader.result || "");
+        resolve(s.slice(s.indexOf(",") + 1));
+      };
+      reader.onerror = function () { reject(reader.error || new Error("ファイルを読み取れません")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function applyLoadedState(meta, forceMapping) {
+    state.meta = meta;
+    if (forceMapping || !state.mappingDirty) {
+      state.mapping = meta.mapping.rows;
+      setDirty(false);
+      renderMapping();
+      showMappingErrors([]);
+    }
+    renderChips();
+    renderSources();
+    state.itemsLoaded = false;
+    state.selectedId = null;
+    state.detail = null;
+    els.detail.hidden = true;
+    els.detailEmpty.hidden = false;
+    resetPreviewUi();
+  }
+
+  async function handleFiles(files, kind) {
+    var isMapping = kind === "mapping";
+    var pattern = isMapping ? /\.xlsx$/i : /\.csv$/i;
+    var list = Array.prototype.slice.call(files || []).filter(function (f) {
+      return pattern.test(f.name);
+    });
+    if (!list.length) {
+      toast((isMapping ? "xlsx" : "CSV") + "ファイルを選択してください", "error");
+      return;
+    }
+    if (isMapping && state.mappingDirty &&
+        !window.confirm("未保存の対応表変更は破棄されます。xlsxを読み込みますか？")) {
+      return;
+    }
+    setBusy(true);
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i];
+        if (f.size > 32 * 1024 * 1024) {
+          toast(f.name + " は大きすぎます（32MBまで）", "error");
+          continue;
+        }
+        var data = await fileToBase64(f);
+        var res = await api("/api/upload", {
+          method: "POST",
+          body: { name: f.name, data: data, kind: kind || "" }
+        });
+        applyLoadedState(res.state, res.kind === "mapping");
+        toast(res.message, "success");
+      }
+      if (state.tab === "items") loadItems(state.itemQuery);
+    } catch (err) {
+      toast("読み込みに失敗しました: " + err.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearSource(kind) {
+    var label = { mapping: "カテゴリ対応表", aki: "AKI商品カテゴ一覧", coco: "COCOMOMO商品カテゴ一覧" }[kind] || kind;
+    if (!window.confirm(label + "の読み込みを解除して、ツールのファイルに戻しますか？")) return;
+    setBusy(true);
+    try {
+      var res = await api("/api/clear-upload", { method: "POST", body: { kind: kind } });
+      applyLoadedState(res.state, kind === "mapping");
+      toast(res.message, "success");
+      if (state.tab === "items") loadItems(state.itemQuery);
+    } catch (err) {
+      toast("解除に失敗しました: " + err.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---------------------------------------------------------------- mapping
+  function setDirty(on) {
+    state.mappingDirty = !!on;
+    els.saveBtn.disabled = !on;
+    els.dirtyBadge.classList.toggle("show", !!on);
+  }
+
+  function mappingMatches(row) {
+    if (!state.filter) return true;
+    var q = state.filter.toLowerCase();
+    return (row.name + " " + row.coco + " " + row.aki).toLowerCase().indexOf(q) >= 0;
+  }
+
+  function renderMapping() {
+    var rows = [];
+    state.mapping.forEach(function (row, i) {
+      if (mappingMatches(row)) rows.push({ row: row, i: i });
+    });
+
+    if (!rows.length) {
+      var emptyMsg = state.mapping.length === 0
+        ? '<div class="empty"><div class="big">xlsx</div>対応表が未読み込みです<br><span class="hint">category.xlsx を読み込むか、「+ 行を追加」で作成してください</span></div>'
+        : '<div class="empty">該当する行がありません</div>';
+      els.mappingBody.innerHTML = '<tr><td colspan="6">' + emptyMsg + '</td></tr>';
+    } else {
+      els.mappingBody.innerHTML = rows.map(function (x) {
+        var r = x.row;
+        return '<tr data-i="' + x.i + '">' +
+          '<td class="num">' + (x.i + 1) + '</td>' +
+          '<td><input type="text" data-k="name" value="' + esc(r.name) + '" placeholder="例: トップス\\ニット・セーター" spellcheck="false"></td>' +
+          '<td><input type="text" data-k="coco" value="' + esc(r.coco) + '" placeholder="0000000105" inputmode="numeric" spellcheck="false"></td>' +
+          '<td><input type="text" data-k="aki" value="' + esc(r.aki) + '" placeholder="0000000006" inputmode="numeric" spellcheck="false"></td>' +
+          '<td class="url">' + (r.aki ? '…/c/' + esc(r.aki) + '/' : "") + '</td>' +
+          '<td class="act"><button type="button" class="btn icon" data-del="' + x.i + '">削除</button></td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    var total = state.mapping.length;
+    els.mappingFooter.textContent = state.filter
+      ? "全 " + fmtNum(total) + " 行中 " + fmtNum(rows.length) + " 行を表示"
+      : "全 " + fmtNum(total) + " 行";
+  }
+
+  function onMappingInput(e) {
+    var input = e.target;
+    if (!input || input.tagName !== "INPUT") return;
+    var tr = input.closest("tr");
+    if (!tr) return;
+    var i = Number(tr.getAttribute("data-i"));
+    var row = state.mapping[i];
+    if (!row) return;
+    var key = input.getAttribute("data-k");
+    row[key] = input.value;
+    tr.classList.add("dirty");
+    if (key === "aki") {
+      var urlCell = tr.querySelector("td.url");
+      if (urlCell) urlCell.textContent = input.value ? "…/c/" + input.value + "/" : "";
+    }
+    setDirty(true);
+  }
+
+  function addRow() {
+    state.mapping.push({ name: "", coco: "", aki: "" });
+    state.filter = "";
+    els.mappingFilter.value = "";
+    renderMapping();
+    setDirty(true);
+    var inputs = $$('#mappingBody tr:last-child input');
+    if (inputs.length) inputs[0].focus();
+    var wrap = $(".scroll-lg");
+    if (wrap) wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  function deleteRow(i) {
+    state.mapping.splice(i, 1);
+    renderMapping();
+    setDirty(true);
+  }
+
+  function validateMappingClient() {
+    var errors = [];
+    var seenCoco = {}, seenName = {};
+    state.mapping.forEach(function (r, i) {
+      var no = i + 1;
+      var name = String(r.name || "").trim();
+      var coco = String(r.coco || "").trim();
+      var aki = String(r.aki || "").trim();
+      if (!name && !coco && !aki) {
+        errors.push(no + "行目: 空行です（削除するか入力してください）");
+        return;
+      }
+      if (!name) errors.push(no + "行目: 表示先カテゴリが空です");
+      if (!/^\d{10}$/.test(coco)) errors.push(no + "行目: カテゴリ(COCOMOMO) は10桁の数字で入力してください");
+      if (!/^\d{10}$/.test(aki)) errors.push(no + "行目: カテゴリ(AKI) は10桁の数字で入力してください");
+      if (name) {
+        if (seenName[name]) errors.push(no + "行目: 表示先カテゴリが重複しています（" + seenName[name] + "行目と同じ）");
+        else seenName[name] = no;
+      }
+      if (coco) {
+        if (seenCoco[coco]) errors.push(no + "行目: COCOMOMO IDが重複しています（" + seenCoco[coco] + "行目と同じ）");
+        else seenCoco[coco] = no;
+      }
+    });
+    return errors;
+  }
+
+  function showMappingErrors(errors) {
+    if (!errors || !errors.length) {
+      els.mappingErrors.className = "form-errors";
+      els.mappingErrors.textContent = "";
+      return;
+    }
+    els.mappingErrors.textContent = errors.join("\n");
+    els.mappingErrors.className = "form-errors show";
+    els.mappingErrors.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function saveMapping() {
+    var errors = validateMappingClient();
+    if (errors.length) {
+      showMappingErrors(errors.slice(0, 20));
+      toast("入力エラーがあります（" + errors.length + "件）", "error");
+      return;
+    }
+    showMappingErrors([]);
+    setBusy(true);
+    try {
+      var res = await api("/api/mapping", { method: "PUT", body: { rows: state.mapping } });
+      state.mapping = res.mapping.rows;
+      state.meta.mapping = res.mapping;
+      setDirty(false);
+      renderMapping();
+      state.itemsLoaded = false;
+      state.selectedId = null;
+      state.detail = null;
+      els.detail.hidden = true;
+      els.detailEmpty.hidden = false;
+      resetPreviewUi();
+      await refreshMeta();
+      toast(res.message || "対応表を保存しました", "success");
+    } catch (err) {
+      showMappingErrors(String(err.message || err).split("\n"));
+      toast("保存できませんでした", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---------------------------------------------------------------- state
+  async function refreshMeta() {
+    var meta = await api("/api/state");
+    state.meta = meta;
+    renderChips();
+    renderSources();
+  }
+
+  async function loadState() {
+    setBusy(true);
+    try {
+      var meta = await api("/api/state");
+      state.meta = meta;
+      state.mapping = meta.mapping.rows;
+      setDirty(false);
+      renderChips();
+      renderSources();
+      renderMapping();
+      showMappingErrors([]);
+    } catch (err) {
+      toast("読み込みに失敗しました: " + err.message, "error");
+      els.mappingBody.innerHTML = '<tr><td colspan="6"><div class="empty">読み込めませんでした<br><span class="hint">' + esc(err.message) + '</span></div></td></tr>';
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---------------------------------------------------------------- tabs
+  function switchTab(name) {
+    if (name === state.tab) return;
+    if (state.mappingDirty && !window.confirm("カテゴリ対応表の変更が保存されていません。\n変更を破棄して移動しますか？")) {
+      return;
+    }
+    state.tab = name;
+    if (location.hash !== "#" + name) {
+      history.replaceState(null, "", "#" + name);
+    }
+    $$(".tabs button").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === name);
+    });
+    ["mapping", "items", "preview"].forEach(function (t) {
+      $("#tab-" + t).hidden = (t !== name);
+    });
+    if (name === "items" && !state.itemsLoaded) {
+      loadItems(state.itemQuery);
+    }
+    if (name === "preview") {
+      renderPreview();
+    }
+  }
+
+  // ---------------------------------------------------------------- items
+  function summaryChips(summary) {
+    var defs = [
+      ["same", "変更なし"],
+      ["add", "追加"],
+      ["priority", "優先度変更"],
+      ["removed", "削除"],
+      ["unmapped", "対応表に無し"]
+    ];
+    return defs.map(function (d) {
+      var n = (summary && summary[d[0]]) || 0;
+      if (!n) return "";
+      return '<span class="badge ' + d[0] + '">' + d[1] + ' ' + fmtNum(n) + '</span>';
+    }).join("");
+  }
+
+  function itemHasWarning(summary) {
+    return !!(summary && (summary.add || summary.priority || summary.removed || summary.unmapped));
+  }
+
+  async function loadItems(q) {
+    state.itemQuery = q || "";
+    setBusy(true);
+    try {
+      var res = await api("/api/items?q=" + encodeURIComponent(state.itemQuery));
+      state.items = res.items;
+      state.itemsLoaded = true;
+      renderItemList();
+    } catch (err) {
+      els.itemList.innerHTML = '<div class="skeleton">読み込みに失敗しました<br>' + esc(err.message) + '</div>';
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderItemList() {
+    els.itemCount.textContent = fmtNum(state.items.length) + "件";
+    var loaded = state.meta && state.meta.loaded;
+    if (loaded && !loaded.aki) {
+      els.itemList.innerHTML = '<div class="empty"><div class="big">CSV</div>商品一覧が未読み込みです<br><span class="hint">上の「AKI商品カテゴ一覧」から item-cat_aki.csv を読み込んでください</span></div>';
+      return;
+    }
+    if (!state.items.length) {
+      els.itemList.innerHTML = '<div class="skeleton">該当する商品がありません</div>';
+      return;
+    }
+    els.itemList.innerHTML = state.items.map(function (it) {
+      var active = it.id === state.selectedId ? " active" : "";
+      return '<button type="button" class="item-row' + active + '" data-id="' + esc(it.id) + '">' +
+        '<span class="line1"><span class="iid">' + esc(it.id) + '</span>' +
+          (itemHasWarning(it.summary) ? '<span class="dot"></span>' : "") +
+        '</span>' +
+        '<span class="name">' + esc(truncate(it.name, 70)) + '</span>' +
+        '<span class="counts">' +
+          '<span class="badge">AKI ' + it.aki + '</span>' +
+          '<span class="badge">COCO ' + it.coco + '</span>' +
+          summaryChips(it.summary) +
+        '</span>' +
+      '</button>';
+    }).join("");
+  }
+
+  function statusBadge(status) {
+    var map = {
+      same: ["same", "変更なし"],
+      add: ["add", "追加"],
+      priority: ["priority", "優先度変更"],
+      removed: ["removed", "削除"],
+      unmapped: ["unmapped", "対応表に無し"]
+    };
+    var m = map[status] || ["same", status];
+    return '<span class="badge ' + m[0] + '">' + m[1] + '</span>';
+  }
+
+  async function selectItem(id) {
+    state.selectedId = id;
+    renderItemList();
+    els.detailEmpty.hidden = true;
+    els.detail.hidden = false;
+    els.detail.innerHTML = '<div class="skeleton">読み込み中…</div>';
+    try {
+      var d = await api("/api/items/" + encodeURIComponent(id));
+      state.detail = d;
+      renderDetail(d);
+    } catch (err) {
+      els.detail.innerHTML = '<div class="skeleton">読み込みに失敗しました<br>' + esc(err.message) + '</div>';
+    }
+  }
+
+  function renderDetail(d) {
+    var akiRows = d.aki.map(function (r) {
+      return '<tr>' +
+        '<td>' + esc(r.name) + '</td>' +
+        '<td class="num">' + esc(r.pri) + '</td>' +
+        '<td class="mono nowrap">' + esc(r.code || "—") + '</td>' +
+        '<td>' + statusBadge(r.status) + '</td>' +
+      '</tr>';
+    }).join("") || '<tr><td colspan="4" class="hint">AKI側の行はありません</td></tr>';
+
+    var cocoRows = d.coco.map(function (r) {
+      var target = r.target_code
+        ? esc(r.target_name) + '<br><span class="mono">' + esc(r.target_code) + '</span>'
+        : '<span class="hint">—</span>';
+      return '<tr>' +
+        '<td>' + esc(r.name) + '</td>' +
+        '<td class="num">' + esc(r.pri) + '</td>' +
+        '<td>' + target + '</td>' +
+        '<td>' + statusBadge(r.status) + '</td>' +
+      '</tr>';
+    }).join("") || '<tr><td colspan="4" class="hint">COCOMOMO側の行はありません（この商品は展開対象外）</td></tr>';
+
+    els.detail.innerHTML =
+      '<div class="detail-head">' +
+        '<div class="iid">商品管理番号</div>' +
+        '<h2>' + esc(d.id) + '</h2>' +
+        '<div class="prodname">' + esc(d.name) + '</div>' +
+      '</div>' +
+      '<div class="summary-chips">' +
+        (summaryChips(d.summary) || '<span class="badge same">変更なし</span>') +
+      '</div>' +
+      '<div class="detail-grid">' +
+        '<div>' +
+          '<h3>item-cat_aki.csv<span>現在 ' + d.aki.length + '行</span></h3>' +
+          '<div class="table-wrap"><table class="detail-table"><thead><tr>' +
+            '<th>表示先カテゴリ</th><th>優先度</th><th>AKI ID</th><th>状態</th>' +
+          '</tr></thead><tbody>' + akiRows + '</tbody></table></div>' +
+        '</div>' +
+        '<div>' +
+          '<h3>item-cat_cocomomo.csv<span>' + d.coco.length + '行</span></h3>' +
+          '<div class="table-wrap"><table class="detail-table"><thead><tr>' +
+            '<th>表示先カテゴリ</th><th>優先度</th><th>変換先(AKI)</th><th>状態</th>' +
+          '</tr></thead><tbody>' + cocoRows + '</tbody></table></div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="padding:0 18px 18px;" class="hint">' +
+        '「削除」は適用時に item-cat_aki.csv から消える行、「追加」は新しく増える行です。' +
+        '優先度は COCOMOMO 側の値が使われます。' +
+      '</div>';
+  }
+
+  // ---------------------------------------------------------------- preview
+  var STAT_DEFS = [
+    ["total", "出力行数", "emphasis"],
+    ["items", "商品数", ""],
+    ["categories", "カテゴリ数", ""],
+    ["added", "追加行", "info"],
+    ["merged", "統合", ""],
+    ["removed", "削除", "danger"],
+    ["priority_changed", "優先度変更", "warn"],
+    ["unmapped", "対応表に無し", "warn"]
+  ];
+
+  function resetPreviewUi() {
+    state.preview = null;
+    state.applied = null;
+    els.applyResult.innerHTML = "";
+    els.applyBar.hidden = true;
+    els.downloadReport.hidden = true;
+    els.btnExportAki.hidden = true;
+    els.previewBody.innerHTML = '<div class="empty"><div class="big">▶</div>「プレビュー実行」を押すと、追加・統合・削除される行を確認できます。<br><span class="hint">先に ① category.xlsx と ② AKI商品カテゴ一覧 / COCOMOMO商品カテゴ一覧 を読み込んでください。書き込みは行いません。</span></div>';
+  }
+
+  async function runPreview() {
+    if (state.mappingDirty) {
+      toast("未保存の対応表変更があります。先に保存してください。", "error");
+      return;
+    }
+    setBusy(true);
+    state.applied = null;
+    els.applyResult.innerHTML = "";
+    els.previewBody.innerHTML = '<div class="skeleton">計算中…</div>';
+    els.applyBar.hidden = true;
+    try {
+      var res = await api("/api/preview", { method: "POST", body: {} });
+      state.preview = res;
+      renderPreview();
+      toast("プレビューを更新しました", "success");
+    } catch (err) {
+      els.previewBody.innerHTML = '<div class="banner ng"><div><span class="t">プレビューに失敗しました</span><br>' + esc(err.message) + '</div></div>';
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderPreview() {
+    var p = state.preview;
+    if (!p) return;
+    var s = p.stats;
+    var v = p.validation;
+
+    var statHtml = STAT_DEFS.map(function (d) {
+      return '<div class="stat ' + d[2] + '">' +
+        '<div class="label">' + d[1] + '</div>' +
+        '<div class="value">' + fmtNum(s[d[0]]) + '</div>' +
+      '</div>';
+    }).join("");
+
+    var okBanner = v.ok
+      ? '<div class="banner ok"><div><span class="t">検証OK</span> 全URLが aki-select のAKIカテゴリIDで、重複はありません。</div></div>'
+      : '<div class="banner ng"><div><span class="t">検証NG</span> ' +
+          'URL不正 ' + fmtNum(v.bad) + '行 / 同一商品×同一カテゴリの重複 ' + fmtNum(v.duplicates) + '行。' +
+          (v.bad_samples && v.bad_samples.length
+            ? '<div class="hint" style="margin-top:4px;">' + v.bad_samples.map(function (b) {
+                return esc(b.item + " / " + b.category + " / " + b.url);
+              }).join("<br>") + '</div>'
+            : "") +
+        '</div></div>';
+
+    var unmappedHtml = p.unmapped.length
+      ? '<div class="unmapped-list">' + p.unmapped.map(function (u) {
+          return '<span class="badge unmapped">' + esc(u.name) + ' <b>' + fmtNum(u.count) + '行</b></span>';
+        }).join("") + '</div>'
+      : '<div class="hint">対応表に無いカテゴリはありません。</div>';
+
+    var sampleRows = (p.sample.rows || []).map(function (r) {
+      return '<tr><td>' + esc(r[3]) + '</td><td class="num">' + esc(r[4]) + '</td><td class="url">' + esc(r[5]) + '</td></tr>';
+    }).join("") || '<tr><td colspan="3" class="hint">該当なし</td></tr>';
+
+    els.previewBody.innerHTML =
+      okBanner +
+      '<div class="stats">' + statHtml + '</div>' +
+      '<div class="hint" style="margin-top:10px;">' +
+        '入力: item-cat_aki ' + fmtNum(s.aki_rows) + '行 / ' + fmtNum(s.aki_items) + '商品' +
+        ' ・ 生成: ' + esc(p.generated_at) +
+      '</div>' +
+      '<div class="section-title">展開例（' + esc(p.sample.item) + '）</div>' +
+      '<div class="table-wrap" style="max-height:260px;overflow:auto;"><table class="report-table"><thead><tr>' +
+        '<th>表示先カテゴリ</th><th>優先度</th><th>URL</th>' +
+      '</tr></thead><tbody>' + sampleRows + '</tbody></table></div>' +
+      '<div class="section-title">対応表に無く除外したカテゴリ</div>' + unmappedHtml +
+      '<div class="section-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<span>レポート（' + fmtNum(p.report.length) + '行）</span>' +
+        '<span style="flex:1;"></span>' +
+        '<select id="reportKind">' +
+          '<option value="all">すべての区分</option>' +
+          '<option value="追加">追加</option>' +
+          '<option value="優先度変更">優先度変更</option>' +
+          '<option value="変更なし">変更なし</option>' +
+        '</select>' +
+        '<div class="search"><input type="search" id="reportFilter" placeholder="商品番号・カテゴリで絞り込み"></div>' +
+      '</div>' +
+      '<div id="reportWrap"></div>';
+
+    var kindSel = $("#reportKind");
+    var filterInput = $("#reportFilter");
+    kindSel.value = state.reportKind;
+    filterInput.value = state.reportQuery;
+    kindSel.addEventListener("change", function () { state.reportKind = kindSel.value; renderReport(); });
+    filterInput.addEventListener("input", debounce(function () {
+      state.reportQuery = filterInput.value;
+      renderReport();
+    }, 180));
+    renderReport();
+
+    els.applyBar.hidden = false;
+    els.downloadReport.hidden = false;
+    els.btnExportAki.hidden = !v.ok;
+    els.applyNote.innerHTML = v.ok
+      ? '出力 <b>' + fmtNum(s.total) + '行</b> / ' + fmtNum(s.items) + '商品。上書き前に <code>bak/</code> へ自動バックアップします。'
+      : '<span style="color:var(--red);">検証NGのため適用できません。対応表を修正して再プレビューしてください。</span>';
+    els.applyBtn.disabled = !v.ok;
+    els.applyBtnApi.disabled = !v.ok;
+  }
+
+  function renderReport() {
+    var wrap = $("#reportWrap");
+    if (!wrap || !state.preview) return;
+    var rows = state.preview.report;
+    var q = state.reportQuery.trim().toLowerCase();
+    var kind = state.reportKind;
+    var filtered = rows.filter(function (r) {
+      if (kind !== "all" && r[5] !== kind) return false;
+      if (q) {
+        var hay = (String(r[1]) + " " + String(r[2]) + " " + String(r[5])).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    var limit = 1000;
+    var shown = filtered.slice(0, limit);
+    var html = shown.map(function (r) {
+      return '<tr><td class="num">' + esc(r[0]) + '</td>' +
+        '<td class="mono">' + esc(r[1]) + '</td>' +
+        '<td>' + esc(r[2]) + '</td>' +
+        '<td class="num">' + esc(r[3]) + '</td>' +
+        '<td class="url">' + esc(r[4]) + '</td>' +
+        '<td>' + (r[5] === "追加" ? '<span class="badge add">追加</span>'
+                : r[5] === "優先度変更" ? '<span class="badge priority">優先度変更</span>'
+                : '<span class="badge same">変更なし</span>') + '</td></tr>';
+    }).join("") || '<tr><td colspan="6"><div class="empty">該当する行がありません</div></td></tr>';
+
+    var note = filtered.length > limit
+      ? '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '行中 ' + fmtNum(limit) + '行を表示（絞り込んでください）</div>'
+      : '<div class="hint" style="margin-top:6px;">' + fmtNum(filtered.length) + '行</div>';
+
+    wrap.innerHTML = '<div class="table-wrap" style="max-height:420px;overflow:auto;"><table class="report-table"><thead><tr>' +
+      '<th>行番号</th><th>商品管理番号</th><th>表示先カテゴリ</th><th>優先度</th><th>URL</th><th>区分</th>' +
+      '</tr></thead><tbody>' + html + '</tbody></table></div>' + note;
+  }
+
+  async function applyApiNow() {
+    if (!state.preview || !state.preview.validation.ok) return;
+    var s = state.preview.stats;
+    var msg = "展開結果のカテゴリ割当を RMS API で aki楽天（aki-select）に適用します。\n\n" +
+      "出力: " + fmtNum(s.total) + "行 / " + fmtNum(s.items) + "商品 / " + fmtNum(s.categories) + "カテゴリ\n\n" +
+      "実行しますか？";
+    if (!window.confirm(msg)) return;
+
+    setBusy(true);
+    els.applyBtnApi.disabled = true;
+    try {
+      var res = await api("/api/apply-api", { method: "POST", body: {} });
+      els.applyResult.innerHTML =
+        '<div class="banner ' + (res.ok ? "ok" : "ng") + '"><div><span class="t">' +
+          (res.ok ? "APIで適用しました" : "適用結果") + '</span> ' + esc(res.message || "") + '</div></div>';
+      toast(res.ok ? "APIで適用しました" : "適用に失敗しました", res.ok ? "success" : "error");
+    } catch (err) {
+      els.applyResult.innerHTML = '<div class="banner ng"><div><span class="t">APIで適用できませんでした</span><br>' + esc(err.message) + '</div></div>';
+      toast("APIで適用に失敗しました", "error");
+    } finally {
+      setBusy(false);
+      if (state.preview && state.preview.validation.ok) els.applyBtnApi.disabled = false;
+    }
+  }
+
+  async function applyNow() {
+    if (!state.preview || !state.preview.validation.ok) return;
+    var s = state.preview.stats;
+    var src = state.meta && state.meta.sources ? state.meta.sources.aki : null;
+    var sourceNote = src && src.type === "upload"
+      ? "読み込み: " + src.name + "\n（内容をツールの item-cat_aki.csv に書き出します）\n\n"
+      : "";
+    var msg = sourceNote + "item-cat_aki.csv を書き換えます。\n\n" +
+      "出力: " + fmtNum(s.total) + "行 / " + fmtNum(s.items) + "商品 / " + fmtNum(s.categories) + "カテゴリ\n" +
+      "追加 " + fmtNum(s.added) + "行 / 統合 " + fmtNum(s.merged) + " / 削除 " + fmtNum(s.removed) + "行\n\n" +
+      "バックアップは bak/ に自動作成されます。\n実行しますか？";
+    if (!window.confirm(msg)) return;
+
+    setBusy(true);
+    els.applyBtn.disabled = true;
+    try {
+      var res = await api("/api/apply", { method: "POST", body: {} });
+      state.applied = res;
+      els.applyResult.innerHTML =
+        '<div class="card"><div class="card-body">' +
+          '<div class="banner ok" style="margin-bottom:10px;"><div><span class="t">適用しました</span> ' +
+            esc(res.output) + ' を ' + fmtNum(res.output_rows) + '行で書き換えました。</div></div>' +
+          '<div class="hint">読み込み元: <code>' + esc(res.source || "-") + '</code><br>' +
+          'バックアップ: <code>' + esc(res.backup || "なし") + '</code><br>' +
+          'レポート: <code>' + esc(res.report_file) + '</code><br>' +
+          '<a href="' + esc(res.download_url || "/api/export/aki.csv") + '" download data-export="aki">展開結果CSVをダウンロード</a></div>' +
+        '</div></div>';
+      toast("item-cat_aki.csv に適用しました", "success");
+      state.itemsLoaded = false;
+      state.selectedId = null;
+      state.detail = null;
+      els.detail.hidden = true;
+      els.detailEmpty.hidden = false;
+      await refreshMeta();
+    } catch (err) {
+      els.applyResult.innerHTML = '<div class="banner ng"><div><span class="t">適用できませんでした</span><br>' + esc(err.message) + '</div></div>';
+      toast("適用に失敗しました", "error");
+    } finally {
+      setBusy(false);
+      if (state.preview && state.preview.validation.ok) els.applyBtn.disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- events
+  function bind() {
+    loadSaveDir();
+    els.saveDir.addEventListener("change", function () { setSaveDir(this.value); });
+    els.saveDir.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        setSaveDir(this.value);
+        this.blur();
+      }
+    });
+    els.btnPickFolder.addEventListener("click", pickSaveFolder);
+    els.btnClearDir.addEventListener("click", function () { setSaveDir(""); });
+    els.btnExportMapping.addEventListener("click", function (e) { interceptExport(e, "mapping"); });
+    els.downloadReport.addEventListener("click", function (e) { interceptExport(e, "report"); });
+    els.btnExportAki.addEventListener("click", function (e) { interceptExport(e, "aki"); });
+    els.btnDownloadCategories.addEventListener("click", function (e) { interceptExport(e, "categories"); });
+    els.btnDownloadCocomoCategories.addEventListener("click", function (e) { interceptExport(e, "cocomo-categories"); });
+    els.applyResult.addEventListener("click", function (e) {
+      var a = e.target.closest("a[data-export]");
+      if (a) interceptExport(e, a.getAttribute("data-export"));
+    });
+
+    $$(".tabs button").forEach(function (b) {
+      b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
+    });
+
+    els.mappingBody.addEventListener("input", onMappingInput);
+    els.mappingBody.addEventListener("click", function (e) {
+      var del = e.target.closest("[data-del]");
+      if (del) deleteRow(Number(del.getAttribute("data-del")));
+    });
+    els.mappingFilter.addEventListener("input", debounce(function () {
+      state.filter = els.mappingFilter.value.trim();
+      renderMapping();
+    }, 140));
+    els.addRowBtn.addEventListener("click", addRow);
+    els.saveBtn.addEventListener("click", saveMapping);
+
+    els.itemFilter.addEventListener("input", debounce(function () {
+      loadItems(els.itemFilter.value.trim());
+    }, 260));
+    els.itemList.addEventListener("click", function (e) {
+      var row = e.target.closest(".item-row");
+      if (row) selectItem(row.getAttribute("data-id"));
+    });
+
+    els.btnFetchCategories.addEventListener("click", fetchCategories);
+    els.catFilter.addEventListener("input", debounce(function () {
+      state.catQuery = els.catFilter.value;
+      renderCategories();
+    }, 120));
+    els.btnFetchCocomoCategories.addEventListener("click", fetchCocomoCategories);
+    els.cocomoCatFilter.addEventListener("input", debounce(function () {
+      state.cocomoCatQuery = els.cocomoCatFilter.value;
+      renderCocomoCategories();
+    }, 120));
+
+    els.fileMapping.addEventListener("change", function () {
+      handleFiles(this.files, "mapping");
+      this.value = "";
+    });
+    els.clearMapping.addEventListener("click", function () { clearSource("mapping"); });
+
+    var md = els.mappingDrop;
+    ["dragenter", "dragover"].forEach(function (ev) {
+      md.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        md.classList.add("dragover");
+      });
+    });
+    ["dragleave", "dragend", "drop"].forEach(function (ev) {
+      md.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        md.classList.remove("dragover");
+      });
+    });
+    md.addEventListener("drop", function (e) {
+      handleFiles(e.dataTransfer.files, "mapping");
+    });
+
+    els.fileAki.addEventListener("change", function () {
+      handleFiles(this.files, "aki");
+      this.value = "";
+    });
+    els.fileCoco.addEventListener("change", function () {
+      handleFiles(this.files, "coco");
+      this.value = "";
+    });
+    els.clearAki.addEventListener("click", function () { clearSource("aki"); });
+    els.clearCoco.addEventListener("click", function () { clearSource("coco"); });
+
+    var dz = els.dropzone;
+    ["dragenter", "dragover"].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dz.classList.add("dragover");
+      });
+    });
+    ["dragleave", "dragend", "drop"].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dz.classList.remove("dragover");
+      });
+    });
+    dz.addEventListener("drop", function (e) {
+      handleFiles(e.dataTransfer.files, "");
+    });
+
+    els.previewBtn.addEventListener("click", runPreview);
+    els.applyBtn.addEventListener("click", applyNow);
+    els.applyBtnApi.addEventListener("click", applyApiNow);
+
+    els.reloadBtn.addEventListener("click", async function () {
+      if (state.mappingDirty && !window.confirm("未保存の変更は破棄されます。再読み込みしますか？")) return;
+      setBusy(true);
+      try {
+        await api("/api/reload", { method: "POST", body: {} });
+        state.itemsLoaded = false;
+        state.selectedId = null;
+        state.detail = null;
+        resetPreviewUi();
+        els.detail.hidden = true;
+        els.detailEmpty.hidden = false;
+        await loadState();
+        toast("ファイルを読み直しました", "success");
+      } catch (err) {
+        toast("再読み込みに失敗しました: " + err.message, "error");
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    window.addEventListener("beforeunload", function (e) {
+      if (state.mappingDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+  }
+
+  bind();
+  loadState().then(function () {
+    var initial = (location.hash || "").replace("#", "");
+    if (initial === "items" || initial === "preview") switchTab(initial);
+  });
+})();
+</script>
+</body>
+</html>

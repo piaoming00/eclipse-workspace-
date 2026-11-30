@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKI楽天管理ツール | 商品編集</title>
+<style>
+  :root {
+    --bg: #F7F4EF;
+    --panel: #FFFFFF;
+    --line: #E6DFD4;
+    --line-strong: #D6CCBC;
+    --ink: #4A423A;
+    --ink-soft: #7C7268;
+    --muted: #A2978A;
+    --accent: #8A7F70;
+    --accent-dark: #5A5048;
+    --cream: #F2EDE4;
+    --green: #6F8468;
+    --red: #BF6B6B;
+    --shadow: 0 1px 2px rgba(74, 66, 58, .05), 0 8px 24px rgba(74, 66, 58, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent-dark); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 20px;
+    padding: 14px 24px;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: var(--accent-dark); color: #FBF8F2;
+    font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
+  .brand .sub { margin: 0; font-size: 11px; color: var(--muted); }
+
+  .toolnav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .toolnav a {
+    text-decoration: none; color: var(--ink-soft);
+    padding: 8px 13px; border-radius: 8px; font-weight: 600; font-size: 12px;
+    border: 1px solid transparent;
+  }
+  .toolnav a:hover { color: var(--ink); background: #F6F2EB; }
+  .toolnav a.active {
+    color: var(--accent-dark); background: var(--cream);
+    border-color: var(--line-strong); font-weight: 700;
+  }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    display: flex; gap: 4px;
+    padding: 0 24px;
+    background: rgba(255,255,255,.6);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 71px; z-index: 20;
+    backdrop-filter: blur(8px);
+  }
+  .tabs button {
+    appearance: none; border: 0; background: none; cursor: pointer;
+    padding: 12px 16px 11px; font-size: 13px; color: var(--ink-soft);
+    border-bottom: 2px solid transparent; font-weight: 500;
+  }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.active { color: var(--accent-dark); border-bottom-color: var(--accent-dark); font-weight: 700; }
+  section[hidden] { display: none !important; }
+
+  main { padding: 22px 24px 64px; max-width: 1200px; margin: 0 auto; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-head {
+    display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--ink-soft); font-size: 12px; }
+  .card-head .spacer { flex: 1; }
+  .card-body { padding: 16px 18px; }
+
+  .hint { color: var(--muted); font-size: 11px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+  .field select, .field input[type=number] {
+    padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff;
+  }
+  .field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+
+  .btn {
+    appearance: none; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff;
+    color: var(--ink); font-size: 12px; font-weight: 600;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover:not(:disabled) { background: #FAF7F2; border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4A4038; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+  .btn.ghost:hover:not(:disabled) { background: var(--cream); color: var(--ink); }
+  .btn.small { padding: 5px 10px; font-size: 11px; }
+  .btn a { text-decoration: none; color: inherit; }
+
+  .banner {
+    padding: 11px 14px; border-radius: 10px; border: 1px solid;
+    font-size: 12px; margin: 10px 0;
+  }
+  .banner.ok { background: #F1F6ED; border-color: #D9E5D1; color: #4F6B47; }
+  .banner.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+  .banner.info { background: #F3F6FA; border-color: #DDE6EF; color: #4F6478; }
+  .banner .t { font-weight: 700; }
+
+  .stat-grid { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .stat {
+    padding: 8px 14px; border-radius: 10px; background: var(--cream);
+    border: 1px solid #EAE2D6; font-size: 12px;
+  }
+  .stat b { font-size: 16px; font-weight: 700; display: block; }
+  .stat.ok b { color: var(--green); }
+  .stat.ng b { color: var(--red); }
+
+  .table-wrap { overflow: auto; max-height: 480px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { position: sticky; top: 0; background: #FAF7F2; color: var(--ink-soft); font-weight: 600; z-index: 1; white-space: nowrap; }
+  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: nowrap; }
+  td.name { max-width: 380px; }
+  td.name .old { color: var(--muted); font-size: 11px; }
+  tr.row-changed td.name .new { color: var(--green); font-weight: 600; }
+  tr.row-error td { background: #FDF6F6; }
+
+  .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
+  .empty .big { font-size: 20px; font-weight: 700; color: var(--line-strong); margin-bottom: 4px; }
+
+  @media (max-width: 640px) {
+    main { padding: 14px 12px 48px; }
+    .topbar { padding: 10px 12px; flex-wrap: wrap; }
+    .toolnav { order: 3; width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">AKI</div>
+      <div>
+        <h1>AKI楽天管理ツール</h1>
+        <p class="sub">aki-select 管理ツール</p>
+      </div>
+    </div>
+    <nav class="toolnav">
+      <a href="/">カテゴリ編集</a>
+      <a href="/image">COCOMOMO画像ダウンロード</a>
+      <a href="/item-edit" class="active">商品編集</a>
+    </nav>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" data-tab="name" class="active">① 商品名編集</button>
+    <button type="button" data-tab="price">② 商品価格編集</button>
+  </nav>
+
+  <main>
+    <section id="tab-name">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>商品名クーポン表記 差し替え（API）</h2>
+          <p>RMS API で商品を取得し、商品名のクーポン表記（日付・単価・OFF率）を単価表の値に差し替えます。</p>
+        </div>
+        <div class="spacer"></div>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          <div class="field">
+            <label>日付（空欄ならF2を使用）</label>
+            <input type="date" id="dateInput" style="width:150px;">
+          </div>
+          <div class="field">
+            <label>形式</label>
+            <select id="shape">
+              <option value="full" selected>full（日付・単価・OFF率に揃える）</option>
+              <option value="preserve">preserve（元の形を保つ）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>複数SKU時の単価</label>
+            <select id="multi">
+              <option value="min" selected>min（最安値）</option>
+              <option value="max">max（最高値）</option>
+              <option value="first">first（先頭）</option>
+              <option value="closest">closest（現在に近い）</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="keepOutlet"> OUTLET表記を維持
+            </label>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <div class="field" style="flex:1;min-width:280px;">
+            <label>単価表（02.AKI単価設定.xlsx）</label>
+            <div class="row" style="gap:6px;align-items:center;">
+              <label class="btn small">ファイルを選択<input type="file" id="xlsxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+              <span class="hint" id="xlsxName">未選択（既定: items/02.AKI単価設定.xlsx）</span>
+              <button type="button" class="btn small ghost" id="btnClearXlsx" hidden>解除</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <div class="field" style="flex:1;min-width:280px;">
+            <label>保存先（CSVダウンロード）</label>
+            <div class="row" style="gap:6px;align-items:center;">
+              <input type="text" id="saveDir" value="items" style="flex:1;">
+              <button type="button" class="btn small" id="btnPickFolder">フォルダを選択</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px;align-items:center;">
+          <button type="button" class="btn primary" id="btnRun">実行（API取得＋差し替え）</button>
+          <span class="hint">参照: F2=日付, F4=OFF率, M列=単価（価格表シート）</span>
+        </div>
+        <div id="msg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>プレビュー・結果</h2>
+          <p id="statusText" class="hint" style="margin:0;">未実行</p>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" class="btn primary small" id="btnApply" hidden>適用</button>
+        <a class="btn ghost small" href="/api/item-edit/export.csv" download id="btnDownload" hidden>CSVダウンロード</a>
+        <button type="button" class="btn ghost small" id="btnRefresh">最新の状態を取得</button>
+      </div>
+      <div class="card-body">
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>商品管理番号</th><th>商品番号</th><th>商品名（変更前 → 変更後）</th><th>状態</th>
+            </tr></thead>
+            <tbody id="resultsBody">
+              <tr><td colspan="4"><div class="empty"><div class="big">API</div>「実行」を押すと、商品名の差し替え結果が表示されます</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    </section>
+
+    <section id="tab-price" hidden>
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>商品価格編集（K列）</h2>
+          <p>RMS API で商品を取得し、商品価格を単価表のK列の値に差し替えます。<span id="priceStatusText" class="hint"></span></p>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" class="btn primary small" id="btnPriceApply" hidden>適用</button>
+        <a class="btn ghost small" href="/api/item-price/export.csv" download id="btnPriceDownload" hidden>CSVダウンロード</a>
+        <button type="button" class="btn ghost small" id="btnPriceRefresh">最新の状態を取得</button>
+      </div>
+      <div class="card-body">
+        <div class="row" style="align-items:flex-end;">
+          <div class="field">
+            <label>複数SKU時の価格</label>
+            <select id="priceMulti">
+              <option value="min" selected>min（最安値）</option>
+              <option value="max">max（最高値）</option>
+              <option value="first">first（先頭）</option>
+              <option value="closest">closest（現在に近い）</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <button type="button" class="btn primary" id="btnPriceRun">実行（価格差し替え）</button>
+          </div>
+        </div>
+        <div id="priceMsg"></div>
+        <div class="stat-grid" id="priceStatGrid"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>商品管理番号</th><th>商品番号</th><th>現在価格</th><th>新価格</th><th>状態</th>
+            </tr></thead>
+            <tbody id="priceResultsBody">
+              <tr><td colspan="5"><div class="empty"><div class="big">K列</div>「実行」を押すと、商品価格の差し替え結果が表示されます</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    </section>
+  </main>
+
+<script>
+  var els = {
+    shape: document.getElementById("shape"),
+    multi: document.getElementById("multi"),
+    keepOutlet: document.getElementById("keepOutlet"),
+    btnRun: document.getElementById("btnRun"),
+    dateInput: document.getElementById("dateInput"),
+    saveDir: document.getElementById("saveDir"),
+    btnPickFolder: document.getElementById("btnPickFolder"),
+    btnDownload: document.getElementById("btnDownload"),
+    btnRefresh: document.getElementById("btnRefresh"),
+    btnApply: document.getElementById("btnApply"),
+    xlsxFile: document.getElementById("xlsxFile"),
+    xlsxName: document.getElementById("xlsxName"),
+    btnClearXlsx: document.getElementById("btnClearXlsx"),
+    msg: document.getElementById("msg"),
+    statusText: document.getElementById("statusText"),
+    statGrid: document.getElementById("statGrid"),
+    resultsBody: document.getElementById("resultsBody"),
+    priceMulti: document.getElementById("priceMulti"),
+    btnPriceRun: document.getElementById("btnPriceRun"),
+    btnPriceApply: document.getElementById("btnPriceApply"),
+    btnPriceDownload: document.getElementById("btnPriceDownload"),
+    btnPriceRefresh: document.getElementById("btnPriceRefresh"),
+    priceMsg: document.getElementById("priceMsg"),
+    priceStatusText: document.getElementById("priceStatusText"),
+    priceStatGrid: document.getElementById("priceStatGrid"),
+    priceResultsBody: document.getElementById("priceResultsBody")
+  };
+
+  var pollTimer = null;
+  var xlsx = { data: "", name: "" };
+
+  function dateToText(v) {
+    if (!v) return "";
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+    if (m) return parseInt(m[2], 10) + "/" + parseInt(m[3], 10);
+    return v;
+  }
+
+  function setToday() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = ("0" + (d.getMonth() + 1)).slice(-2);
+    var day = ("0" + d.getDate()).slice(-2);
+    els.dateInput.value = y + "-" + m + "-" + day;
+  }
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var s = String(reader.result || "");
+        var idx = s.indexOf("base64,");
+        resolve(idx >= 0 ? s.slice(idx + 7) : s);
+      };
+      reader.onerror = function () { reject(new Error("ファイルを読み取れませんでした")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function fmtNum(n) { return Number(n || 0).toLocaleString("ja-JP"); }
+
+  function switchTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === name);
+    });
+    document.getElementById("tab-name").hidden = (name !== "name");
+    document.getElementById("tab-price").hidden = (name !== "price");
+    if (history.replaceState) {
+      history.replaceState(null, "", "#" + name);
+    }
+  }
+
+  function showMsg(html, cls) {
+    els.msg.innerHTML = html ? '<div class="banner ' + (cls || "info") + '">' + html + '</div>' : "";
+  }
+
+  function setBusy(on) {
+    els.btnRun.disabled = !!on;
+    els.btnRun.textContent = on ? "実行中…" : "実行（API取得＋差し替え）";
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", headers: { "Content-Type": "application/json" }, cache: "no-store" };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    var res = await fetch(path, init);
+    var ct = res.headers.get("content-type") || "";
+    var body = ct.indexOf("application/json") >= 0 ? await res.json() : await res.text();
+    if (!res.ok) {
+      var msg = (body && body.error) ? body.error : ("HTTP " + res.status);
+      throw new Error(msg);
+    }
+    return body;
+  }
+
+  function renderStatus(job) {
+    var running = !!job.running;
+    var done = !!job.done;
+    var results = job.results || [];
+    var stats = job.stats || {};
+    var total = job.total || results.length || 0;
+
+    setBusy(running);
+    els.btnDownload.hidden = !(done && results.length);
+    els.btnApply.hidden = !(done && results.length);
+
+    if (running) {
+      els.statusText.textContent = "実行中: RMS APIから商品を取得して差し替えています…";
+    } else if (job.error) {
+      els.statusText.textContent = "エラー: " + job.error;
+    } else if (done) {
+      var parts = ["完了: " + fmtNum(total) + "商品"];
+      if (job.date_text) parts.push("日付 " + job.date_text);
+      if (job.off_text) parts.push(job.off_text + "%OFF");
+      if (job.xlsx) parts.push("単価表 " + job.xlsx);
+      els.statusText.textContent = parts.join(" ・ ") + (job.finished_at ? " ・ 終了 " + job.finished_at : "");
+    } else {
+      els.statusText.textContent = "未実行";
+    }
+
+    // stats
+    var labels = {
+      "更新": "ok", "追加": "ok", "変更なし": "", "単価表に無し": "ng", "エラー": "ng"
+    };
+    var items = Object.keys(labels).map(function (k) {
+      return { label: k, value: stats[k] || 0, cls: labels[k] };
+    });
+    if (!items.length && !running) {
+      els.statGrid.innerHTML = "";
+    } else {
+      els.statGrid.innerHTML = items.map(function (s) {
+        return '<div class="stat ' + s.cls + '">' + esc(s.label) + '<b>' + fmtNum(s.value) + '</b></div>';
+      }).join("");
+    }
+
+    var sorted = results.slice().sort(function (a, b) {
+      return String(a.manage).localeCompare(String(b.manage));
+    });
+    if (!sorted.length) {
+      els.resultsBody.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="big">API</div>' +
+        (running ? "処理中…" : "「実行」を押すと結果が表示されます") + '</div></td></tr>';
+      return;
+    }
+    els.resultsBody.innerHTML = sorted.map(function (r) {
+      var changed = r.status !== "変更なし" && r.status !== "単価表に無し";
+      var isErr = r.status === "エラー";
+      var cls = isErr ? "row-error" : (changed ? "row-changed" : "");
+      var st = '<span style="color:' + (isErr || r.status === "単価表に無し" ? "var(--red)" : (changed ? "var(--green)" : "var(--muted)")) + ';font-weight:700;">' + esc(r.status) + '</span>';
+      if (r.truncated) st += ' <span class="hint">切詰め</span>';
+      return '<tr class="' + cls + '">' +
+        '<td class="mono">' + esc(r.manage) + '</td>' +
+        '<td class="mono">' + esc(r.number) + '</td>' +
+        '<td class="name"><div class="old">' + esc(r.old_name) + '</div><div class="new">' + esc(r.new_name) + '</div></td>' +
+        '<td style="white-space:nowrap;">' + st + '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  async function refreshStatus() {
+    try {
+      var job = await api("/api/item-edit/status", {});
+      renderStatus(job);
+      if (job.running) {
+        if (!pollTimer) pollTimer = setInterval(refreshStatus, 1500);
+      } else {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      }
+    } catch (err) {
+      showMsg("状態を取得できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  async function run() {
+    showMsg("", "");
+    try {
+      var body = {
+        date: dateToText(els.dateInput.value),
+        shape: els.shape.value,
+        multi: els.multi.value,
+        keep_outlet: !!els.keepOutlet.checked
+      };
+      if (xlsx.data) {
+        body.xlsx_name = xlsx.name;
+        body.xlsx_data = xlsx.data;
+      }
+      var res = await api("/api/item-edit/run", { method: "POST", body: body });
+      showMsg("実行を開始しました。RMS APIから商品を取得しています（数十秒かかります）。", "ok");
+      refreshStatus();
+    } catch (err) {
+      showMsg("実行できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  async function apply() {
+    showMsg("", "");
+    els.btnApply.disabled = true;
+    els.btnApply.textContent = "適用中…";
+    try {
+      var res = await api("/api/item-edit/apply", { method: "POST", body: {} });
+      showMsg(res.message || "適用しました。", res.ok ? "ok" : "ng");
+    } catch (err) {
+      showMsg("適用できませんでした: " + esc(err.message), "ng");
+    } finally {
+      els.btnApply.disabled = false;
+      els.btnApply.textContent = "適用";
+    }
+  }
+
+  var pricePollTimer = null;
+
+  function renderPriceStatus(job) {
+    var running = !!job.running;
+    var done = !!job.done;
+    var results = job.results || [];
+    var stats = job.stats || {};
+    var total = job.total || results.length || 0;
+
+    els.btnPriceRun.disabled = running;
+    els.btnPriceRun.textContent = running ? "実行中…" : "実行（価格差し替え）";
+    els.btnPriceDownload.hidden = !(done && results.length);
+    els.btnPriceApply.hidden = !(done && results.length);
+
+    if (running) {
+      els.priceStatusText.textContent = "実行中: RMS APIから商品を取得して価格を比較しています…";
+    } else if (job.error) {
+      els.priceStatusText.textContent = "エラー: " + job.error;
+    } else if (done) {
+      var parts = ["完了: " + fmtNum(total) + "商品"];
+      if (job.xlsx) parts.push("単価表 " + job.xlsx);
+      els.priceStatusText.textContent = parts.join(" ・ ") + (job.finished_at ? " ・ 終了 " + job.finished_at : "");
+    } else {
+      els.priceStatusText.textContent = "未実行";
+    }
+
+    var labels = { "更新": "ok", "変更なし": "", "単価表に無し": "ng" };
+    els.priceStatGrid.innerHTML = Object.keys(labels).map(function (k) {
+      return '<div class="stat ' + labels[k] + '">' + esc(k) + '<b>' + fmtNum(stats[k] || 0) + '</b></div>';
+    }).join("");
+
+    var sorted = results.slice().sort(function (a, b) { return String(a.manage).localeCompare(String(b.manage)); });
+    if (!sorted.length) {
+      els.priceResultsBody.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="big">K列</div>' +
+        (running ? "処理中…" : "「実行」を押すと結果が表示されます") + '</div></td></tr>';
+      return;
+    }
+    els.priceResultsBody.innerHTML = sorted.map(function (r) {
+      var changed = r.status === "更新";
+      var cls = changed ? "row-changed" : "";
+      var color = r.status === "単価表に無し" ? "var(--red)" : (changed ? "var(--green)" : "var(--muted)");
+      return '<tr class="' + cls + '">' +
+        '<td class="mono">' + esc(r.manage) + '</td>' +
+        '<td class="mono">' + esc(r.number) + '</td>' +
+        '<td style="text-align:right;">' + (r.current_price != null ? fmtNum(r.current_price) : "-") + '</td>' +
+        '<td style="text-align:right;font-weight:700;">' + (r.new_price != null ? fmtNum(r.new_price) : "-") + '</td>' +
+        '<td style="white-space:nowrap;color:' + color + ';font-weight:700;">' + esc(r.status) + '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  async function refreshPriceStatus() {
+    try {
+      var job = await api("/api/item-price/status", {});
+      renderPriceStatus(job);
+      if (job.running) {
+        if (!pricePollTimer) pricePollTimer = setInterval(refreshPriceStatus, 1500);
+      } else {
+        if (pricePollTimer) { clearInterval(pricePollTimer); pricePollTimer = null; }
+      }
+    } catch (err) {
+      els.priceMsg.innerHTML = '<div class="banner ng">価格の状態を取得できませんでした: ' + esc(err.message) + '</div>';
+    }
+  }
+
+  async function runPrice() {
+    els.priceMsg.innerHTML = "";
+    try {
+      var res = await api("/api/item-price/run", { method: "POST", body: { multi: els.priceMulti.value } });
+      els.priceMsg.innerHTML = '<div class="banner ok">実行を開始しました。RMS APIから商品を取得しています（数十秒かかります）。</div>';
+      refreshPriceStatus();
+    } catch (err) {
+      els.priceMsg.innerHTML = '<div class="banner ng">実行できませんでした: ' + esc(err.message) + '</div>';
+    }
+  }
+
+  async function applyPrice() {
+    els.priceMsg.innerHTML = "";
+    els.btnPriceApply.disabled = true;
+    els.btnPriceApply.textContent = "適用中…";
+    try {
+      var res = await api("/api/item-price/apply", { method: "POST", body: {} });
+      els.priceMsg.innerHTML = '<div class="banner ' + (res.ok ? "ok" : "ng") + '">' + esc(res.message || "") + '</div>';
+    } catch (err) {
+      els.priceMsg.innerHTML = '<div class="banner ng">適用できませんでした: ' + esc(err.message) + '</div>';
+    } finally {
+      els.btnPriceApply.disabled = false;
+      els.btnPriceApply.textContent = "適用";
+    }
+  }
+
+  async function pickFolder() {
+    try {
+      var res = await api("/api/pick-folder", { method: "POST", body: {} });
+      if (res.canceled) return;
+      if (res.path) els.saveDir.value = res.path;
+    } catch (err) {
+      showMsg("フォルダを選択できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  async function saveCsv() {
+    var dir = els.saveDir.value.trim();
+    if (!dir) {
+      showMsg("保存先が空です。ブラウザのダウンロードに切り替えるには保存先を空にしてください。", "ng");
+      return;
+    }
+    try {
+      var res = await api("/api/save-export", { method: "POST", body: { kind: "item-edit", dir: dir } });
+      showMsg("保存しました: " + esc(res.path), "ok");
+    } catch (err) {
+      showMsg("保存できませんでした: " + esc(err.message), "ng");
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) {
+    b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
+  });
+
+  els.btnRun.addEventListener("click", run);
+  els.btnRefresh.addEventListener("click", refreshStatus);
+  els.btnApply.addEventListener("click", apply);
+  els.btnPriceRun.addEventListener("click", runPrice);
+  els.btnPriceRefresh.addEventListener("click", refreshPriceStatus);
+  els.btnPriceApply.addEventListener("click", applyPrice);
+  els.btnPickFolder.addEventListener("click", pickFolder);
+  els.btnDownload.addEventListener("click", function (e) {
+    if (els.saveDir.value.trim()) {
+      e.preventDefault();
+      saveCsv();
+    }
+  });
+  els.xlsxFile.addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    try {
+      var b64 = await fileToBase64(f);
+      xlsx.data = b64;
+      xlsx.name = f.name;
+      els.xlsxName.textContent = "選択: " + f.name;
+      els.btnClearXlsx.hidden = false;
+    } catch (err) {
+      showMsg("単価表を読み込めませんでした: " + esc(err.message), "ng");
+    }
+    this.value = "";
+  });
+  els.btnClearXlsx.addEventListener("click", function () {
+    xlsx.data = "";
+    xlsx.name = "";
+    els.xlsxName.textContent = "未選択（既定: items/02.AKI単価設定.xlsx）";
+    els.btnClearXlsx.hidden = true;
+  });
+
+  if (location.hash === "#price") switchTab("price");
+
+  setToday();
+  refreshStatus();
+  refreshPriceStatus();
+</script>
+</body>
+</html>
