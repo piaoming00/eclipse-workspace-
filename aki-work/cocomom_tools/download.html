@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COCOMOMO楽天管理ツール | 商品ダウンロード</title>
+<style>
+  :root {
+    --bg: #F7F4EF; --panel: #FFFFFF; --line: #E6DFD4; --line-strong: #D6CCBC;
+    --ink: #4A423A; --ink-soft: #7C7268; --muted: #A2978A;
+    --accent: #8A7F70; --accent-dark: #5A5048; --cream: #F2EDE4;
+    --green: #6F8468; --red: #BF6B6B;
+    --shadow: 0 1px 2px rgba(74, 66, 58, .05), 0 8px 24px rgba(74, 66, 58, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 13px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent-dark); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 20px; padding: 14px 24px;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--accent-dark); color: #FBF8F2; font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
+  .brand .sub { margin: 0; font-size: 11px; color: var(--muted); }
+  .toolnav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .toolnav a {
+    text-decoration: none; color: var(--ink-soft); padding: 8px 13px; border-radius: 8px;
+    font-weight: 600; font-size: 12px; border: 1px solid transparent;
+  }
+  .toolnav a:hover { color: var(--ink); background: #F6F2EB; }
+  .toolnav a.active { color: var(--accent-dark); background: var(--cream); border-color: var(--line-strong); font-weight: 700; }
+
+  main { padding: 22px 24px 72px; max-width: 1100px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 16px; }
+  .card-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--ink-soft); font-size: 12px; }
+  .card-head .spacer { flex: 1; }
+  .card-body { padding: 16px 18px; }
+
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  .row + .row { margin-top: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; }
+  .field label { font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+  textarea, input[type=file] {
+    padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff;
+  }
+  textarea { width: 100%; min-height: 190px; resize: vertical; font-size: 12px; line-height: 1.7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+
+  .btn {
+    appearance: none; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    font-size: 12px; font-weight: 600; text-decoration: none;
+  }
+  .btn:hover:not(:disabled) { background: #FAF7F2; border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4A4038; }
+
+  .banner { padding: 11px 14px; border-radius: 10px; border: 1px solid; font-size: 12px; margin: 10px 0; }
+  .banner.ok { background: #F1F6ED; border-color: #D9E5D1; color: #4F6B47; }
+  .banner.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+  .banner.info { background: #F3F6FA; border-color: #DDE6EF; color: #4F6478; }
+  .hint { color: var(--muted); font-size: 11px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; background: var(--cream); border: 1px solid var(--line-strong); }
+  .tag.ok { background: #EFF5EA; border-color: #CFE0C4; color: #4F6B47; }
+  .tag.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: #FAF7F2; font-size: 11px; color: var(--ink-soft); font-weight: 700; position: sticky; top: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 10px; }
+
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .stat { display: inline-flex; flex-direction: column; gap: 2px; padding: 10px 14px; background: #FAF7F2;
+          border: 1px solid var(--line); border-radius: 10px; min-width: 100px; }
+  .stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--ink-soft); }
+
+  .progress { height: 10px; background: #EFE9DF; border-radius: 999px; overflow: hidden; margin: 10px 0 4px; }
+  .progress > i { display: block; height: 100%; width: 0; background: var(--accent-dark); transition: width .3s; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">COCO</div>
+    <div>
+      <h1>COCOMOMO楽天管理ツール</h1>
+      <p class="sub">商品ダウンロード（RMS API → normal-item_新品登録用.csv）</p>
+    </div>
+  </div>
+  <nav class="toolnav">
+    <a href="/normal-item">商品登録</a>
+    <a href="/download" class="active">商品ダウンロード</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ① 商品番号リスト -->
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>① 商品番号リスト（リストファイル）</h2>
+        <p>リストファイルにある商品だけをダウンロード対象にします。ファイルを選ぶとリストを置き換えます（1行1件）。</p>
+      </div>
+      <div class="spacer"></div>
+      <span id="apiState" class="tag">APIキー確認中…</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="field">
+          <label>ダウンロード対象の商品管理番号（1行1件）</label>
+          <textarea id="manages" placeholder="sa10179&#10;sa11002&#10;sa10863"></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:0 0 auto">
+          <label>リストファイル（.txt / .csv）<span class="hint">選ぶとリストを置き換え</span></label>
+          <input type="file" id="fileList" accept=".txt,.csv,text/plain,text/csv">
+        </div>
+        <button class="btn" id="btnFetch" title="全商品番号でリストを置き換えます">全商品番号をAPIから読み込む</button>
+        <button class="btn" id="btnClear">クリア</button>
+        <span class="hint" id="listMsg"></span>
+      </div>
+      <p class="hint" style="margin:10px 0 0">
+        ダウンロードするのは <b>リストにある商品のみ</b> です（全商品は取得しません）。
+        全商品を対象にしたい場合だけ「全商品番号をAPIから読み込む」を使ってください。
+      </p>
+      <div id="listBanner"></div>
+    </div>
+  </section>
+
+  <!-- ② ダウンロード -->
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>② リストの商品をダウンロード</h2>
+        <p>リストにある商品管理番号だけを items.get で取得し、<span id="tplName" class="hint">normal-item_新品登録用.csv</span> と同じ列のCSVを作成します。</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnRun">リストの商品のみダウンロード</button>
+      <a class="btn" id="btnDl" href="/api/download/export.csv" hidden>CSVダウンロード</a>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="field" style="flex:1">
+          <label>保存先フォルダ <span class="hint">未指定ならブラウザのダウンロード</span></label>
+          <input type="text" id="saveDir" placeholder="例: ~/Desktop/cocomomo-csv" style="min-width:0;width:100%">
+        </div>
+        <button class="btn" id="btnPickDir">フォルダを選択</button>
+        <button class="btn" id="btnClearDir">解除</button>
+        <span class="hint" id="saveMsg"></span>
+      </div>
+      <div id="runBanner"><p class="hint">まだ実行していません。</p></div>
+      <div class="stats" id="stats"></div>
+      <div class="progress"><i id="bar"></i></div>
+      <p class="hint" id="progressText" style="margin:0"></p>
+
+      <div id="warnings"></div>
+
+      <div class="table-wrap" id="resultWrap" hidden style="margin-top:14px">
+        <table>
+          <thead><tr><th>商品管理番号</th><th>状態</th><th class="num">SKU数</th><th>メッセージ</th></tr></thead>
+          <tbody id="resultRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  var els = {};
+  ["apiState","manages","fileList","btnFetch","btnClear","listMsg","listBanner",
+   "tplName","btnRun","btnDl","runBanner","stats","bar","progressText","warnings",
+   "resultWrap","resultRows","saveDir","btnPickDir","btnClearDir","saveMsg"].forEach(function (id) { els[id] = document.getElementById(id); });
+
+  var polling = null;
+
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", headers: { "Content-Type": "application/json" }, cache: "no-store" };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    return fetch(path, init).then(function (res) {
+      return res.text().then(function (t) {
+        var body = t ? JSON.parse(t) : {};
+        if (!res.ok) throw new Error(body.error || ("HTTP " + res.status));
+        return body;
+      });
+    });
+  }
+
+  function banner(el, text, kind) {
+    el.innerHTML = text ? '<div class="banner ' + (kind || "info") + '">' + text + "</div>" : "";
+  }
+
+  var MANAGE_RE = /^[A-Za-z0-9_-]{2,40}$/;
+
+  function parseTokenList(text) {
+    var seen = {};
+    var valid = [];
+    var skipped = 0;
+    String(text || "").split(/[\s,"]+/).forEach(function (x) {
+      x = x.trim();
+      if (!x) return;
+      if (!MANAGE_RE.test(x) || !/[0-9]/.test(x)) { skipped += 1; return; }
+      if (seen[x]) return;
+      seen[x] = 1;
+      valid.push(x);
+    });
+    return { valid: valid, skipped: skipped };
+  }
+
+  function parseManages() { return parseTokenList(els.manages.value).valid; }
+
+  function setManages(list) {
+    els.manages.value = list.join("\n");
+    els.listMsg.textContent = list.length ? list.length + "件" : "";
+  }
+
+  function renderStats(s) {
+    els.stats.innerHTML = [
+      ["対象", (s.total || 0) + " 件"],
+      ["成功", (s.ok || 0) + " 件"],
+      ["失敗", (s.failed || 0) + " 件"],
+      ["CSV行数", (s.rows || 0) + " 行"]
+    ].map(function (p) { return '<div class="stat"><b>' + p[1] + "</b><span>" + p[0] + "</span></div>"; }).join("");
+  }
+
+  function renderResults(results) {
+    if (!results || !results.length) { els.resultWrap.hidden = true; return; }
+    els.resultWrap.hidden = false;
+    var list = results.slice(-400).reverse();
+    els.resultRows.innerHTML = list.map(function (r) {
+      var cls = r.status === "ok" ? "ok" : "ng";
+      var label = r.status === "ok" ? "OK" : "失敗";
+      return "<tr><td><code>" + r.manage + '</code></td><td><span class="tag ' + cls + '">' + label +
+        '</span></td><td class="num">' + (r.skus || 0) + "</td><td>" + (r.message || "") + "</td></tr>";
+    }).join("");
+  }
+
+  function renderWarnings(warnings) {
+    if (!warnings || !warnings.length) { els.warnings.innerHTML = ""; return; }
+    els.warnings.innerHTML = warnings.map(function (w) {
+      return '<div class="banner info">' + w + "</div>";
+    }).join("");
+  }
+
+  function applyStatus(s) {
+    els.apiState.textContent = s.configured
+      ? "APIキー設定済み" + (s.expires ? "（期限 " + s.expires + "）" : "")
+      : "APIキー未設定";
+    els.apiState.className = "tag" + (s.configured ? " ok" : " ng");
+    if (s.template) els.tplName.textContent = s.template;
+    renderStats(s);
+    renderResults(s.results);
+    renderWarnings(s.warnings);
+
+    if (s.running) {
+      var pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+      els.bar.style.width = pct + "%";
+      els.progressText.textContent = "取得中… " + s.done + " / " + s.total + " 件（" + pct + "%）";
+      els.btnRun.disabled = true;
+      els.btnDl.hidden = true;
+      banner(els.runBanner, "ダウンロード中です。この画面を閉じずにお待ちください。", "info");
+      if (!polling) polling = setInterval(poll, 1000);
+    } else {
+      if (polling) { clearInterval(polling); polling = null; }
+      els.btnRun.disabled = false;
+      if (s.error) {
+        els.bar.style.width = "0";
+        els.progressText.textContent = "";
+        banner(els.runBanner, s.error, "ng");
+        els.btnDl.hidden = true;
+      } else if (s.finished_at) {
+        els.bar.style.width = s.total ? "100%" : "0";
+        els.progressText.textContent = "完了 " + s.done + " / " + s.total + " 件（" + (s.finished_at || "") + "）";
+        banner(els.runBanner, "CSVを作成しました（成功 " + s.ok + " / 失敗 " + s.failed + "）。", s.failed ? "info" : "ok");
+        els.btnDl.hidden = !s.hasCsv;
+        if (s.hasCsv) els.btnDl.setAttribute("download", "");
+      }
+    }
+  }
+
+  function poll() {
+    return api("/api/download/status").then(applyStatus).catch(function (e) {
+      banner(els.runBanner, e.message, "ng");
+      if (polling) { clearInterval(polling); polling = null; }
+    });
+  }
+
+  // ---- イベント
+  els.btnFetch.addEventListener("click", function () {
+    els.btnFetch.disabled = true;
+    banner(els.listBanner, "APIから全商品番号を取得中…（数十秒かかります）", "info");
+    api("/api/download/manages", { method: "POST", body: {} })
+      .then(function (res) {
+        setManages(res.manages || []);
+        banner(els.listBanner, "APIから " + res.count + " 件の商品管理番号を読み込みました（全商品）。", "ok");
+      })
+      .catch(function (e) { banner(els.listBanner, e.message, "ng"); })
+      .then(function () { els.btnFetch.disabled = false; });
+  });
+
+  els.btnClear.addEventListener("click", function () {
+    setManages([]);
+    banner(els.listBanner, "", "info");
+  });
+
+  els.fileList.addEventListener("change", function () {
+    var f = els.fileList.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = parseTokenList(reader.result);
+      // リストファイルの内容で置き換える（前のリストに追記しない）
+      setManages(parsed.valid);
+      els.listMsg.textContent = f.name + "：" + parsed.valid.length + "件" +
+        (parsed.skipped ? "（商品管理番号以外 " + parsed.skipped + "件を除外）" : "");
+      banner(els.listBanner,
+        parsed.valid.length
+          ? "リストファイルの " + parsed.valid.length + " 件のみをダウンロード対象にします。"
+          : "リストファイルに商品管理番号が見つかりませんでした。",
+        parsed.valid.length ? "ok" : "ng");
+    };
+    reader.onerror = function () { banner(els.listBanner, "ファイルを読み込めませんでした", "ng"); };
+    reader.readAsText(f, "utf-8");
+  });
+
+  els.manages.addEventListener("input", function () {
+    var parsed = parseTokenList(els.manages.value);
+    els.listMsg.textContent = parsed.valid.length ? parsed.valid.length + "件" : "";
+  });
+
+  els.btnRun.addEventListener("click", function () {
+    var manages = parseManages();
+    if (!manages.length) { banner(els.runBanner, "商品管理番号リストが空です。リストファイルを読み込んでください。", "ng"); return; }
+    els.btnRun.disabled = true;
+    banner(els.runBanner, "リストの " + manages.length + " 件のみを取得します…", "info");
+    api("/api/download/run", { method: "POST", body: { manages: manages } })
+      .then(function () { return poll(); })
+      .catch(function (e) { banner(els.runBanner, e.message, "ng"); els.btnRun.disabled = false; });
+  });
+
+  // ---- 保存先フォルダ
+  var SAVE_KEY = "cocomomo.saveDir";
+
+  function saveDirValue() { return (els.saveDir.value || "").trim(); }
+
+  function setSaveDir(dir) {
+    els.saveDir.value = dir || "";
+    try { localStorage.setItem(SAVE_KEY, els.saveDir.value); } catch (e) {}
+    els.saveMsg.textContent = els.saveDir.value
+      ? "指定したフォルダへ直接保存します"
+      : "ブラウザのダウンロードになります";
+  }
+
+  els.btnDl.addEventListener("click", function (e) {
+    if (!saveDirValue()) return;  // 未指定ならブラウザのダウンロード
+    e.preventDefault();
+    api("/api/download/save", { method: "POST", body: { dir: saveDirValue() } })
+      .then(function (res) { els.saveMsg.textContent = "保存しました: " + res.path; })
+      .catch(function (e) { els.saveMsg.textContent = e.message; });
+  });
+  els.btnPickDir.addEventListener("click", function () {
+    api("/api/save-folder", { method: "POST", body: {} })
+      .then(function (res) { if (res.ok && res.path) setSaveDir(res.path); })
+      .catch(function (e) { els.saveMsg.textContent = e.message; });
+  });
+  els.btnClearDir.addEventListener("click", function () { setSaveDir(""); });
+  els.saveDir.addEventListener("change", function () { setSaveDir(els.saveDir.value); });
+
+  // 起動時
+  try { setSaveDir(localStorage.getItem(SAVE_KEY) || ""); } catch (e) { setSaveDir(""); }
+  poll();
+})();
+</script>
+</body>
+</html>

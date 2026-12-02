@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKI楽天管理ツール | 商品登録（normal-item）</title>
+<style>
+  :root {
+    --bg: #F7F4EF; --panel: #FFFFFF; --line: #E6DFD4; --line-strong: #D6CCBC;
+    --ink: #4A423A; --ink-soft: #7C7268; --muted: #A2978A;
+    --accent: #8A7F70; --accent-dark: #5A5048; --cream: #F2EDE4;
+    --green: #6F8468; --red: #BF6B6B;
+    --shadow: 0 1px 2px rgba(74, 66, 58, .05), 0 8px 24px rgba(74, 66, 58, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 13px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent-dark); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 20px; padding: 14px 24px;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--accent-dark); color: #FBF8F2; font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
+  .brand .sub { margin: 0; font-size: 11px; color: var(--muted); }
+  .toolnav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .toolnav a {
+    text-decoration: none; color: var(--ink-soft); padding: 8px 13px; border-radius: 8px;
+    font-weight: 600; font-size: 12px; border: 1px solid transparent;
+  }
+  .toolnav a:hover { color: var(--ink); background: #F6F2EB; }
+  .toolnav a.active { color: var(--accent-dark); background: var(--cream); border-color: var(--line-strong); font-weight: 700; }
+
+  main { padding: 22px 24px 72px; max-width: 1200px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 16px; }
+  .card-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--ink-soft); font-size: 12px; }
+  .card-head .spacer { flex: 1; }
+  .card-body { padding: 16px 18px; }
+
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  .row + .row { margin-top: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+  .field input, .field select {
+    padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; min-width: 90px;
+  }
+  .field input[type=file] { padding: 5px; font-size: 12px; }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .field.wide input, .field.wide select { min-width: 320px; }
+  .field.sm input { min-width: 64px; width: 64px; }
+
+  .btn {
+    appearance: none; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    font-size: 12px; font-weight: 600; transition: background .12s, border-color .12s;
+    text-decoration: none;
+  }
+  .btn:hover:not(:disabled) { background: #FAF7F2; border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4A4038; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+  .btn.small { padding: 5px 10px; font-size: 11px; }
+
+  .banner { padding: 11px 14px; border-radius: 10px; border: 1px solid; font-size: 12px; margin: 10px 0; }
+  .banner.ok { background: #F1F6ED; border-color: #D9E5D1; color: #4F6B47; }
+  .banner.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+  .banner.info { background: #F3F6FA; border-color: #DDE6EF; color: #4F6478; }
+  .banner .t { font-weight: 700; }
+
+  .hint { color: var(--muted); font-size: 11px; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 12px; }
+  .kv .k { color: var(--ink-soft); }
+  .kv .v { font-weight: 600; word-break: break-all; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: #FAF7F2; font-size: 11px; color: var(--ink-soft); font-weight: 700; position: sticky; top: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow: auto; max-height: 340px; border: 1px solid var(--line); border-radius: 10px; }
+
+  .strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .thumb { width: 54px; text-align: center; font-size: 10px; color: var(--ink-soft); }
+  .thumb img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #EFE9DF; display: block; }
+  .thumb.main img { border: 2px solid var(--accent-dark); }
+  .thumb.all img { border: 2px solid var(--green); }
+  .thumb.colorvar img { border: 2px solid #7C8FA8; }
+  .thumb.detail img { border: 2px solid #A88F7C; }
+  .thumb.size img { border: 2px solid #BF6B6B; }
+  .thumb.white img { border: 2px solid #B9A24E; }
+  .thumb.color img { border: 2px solid #C9A0A0; }
+
+  .stat { display: inline-flex; flex-direction: column; gap: 2px; padding: 10px 14px; background: #FAF7F2;
+          border: 1px solid var(--line); border-radius: 10px; min-width: 108px; }
+  .stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--ink-soft); }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; background: var(--cream); border: 1px solid var(--line-strong); }
+  .tag.ok { background: #EFF5EA; border-color: #CFE0C4; color: #4F6B47; }
+  .tag.ng { background: #FBEDED; border-color: #EFD2D2; color: #9C4B4B; }
+
+  .ord { width: 34px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-soft); font-weight: 700; }
+  .mvcell { white-space: nowrap; }
+  .mvcell .btn { padding: 3px 7px; font-size: 11px; line-height: 1.2; }
+  tr.dragging { opacity: .4; }
+  tr[data-i] td:first-child { cursor: grab; }
+
+  .cvref { margin-top: 14px; display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .cvref .cvbox { flex: 1 1 320px; min-width: 260px; }
+  .cvref img {
+    display: block; width: 100%; max-width: 560px; border: 1px solid var(--line);
+    border-radius: 10px; background: #EFE9DF;
+  }
+  .cvref .cvtxt { flex: 1 1 260px; min-width: 220px; font-size: 12px; color: var(--ink-soft); }
+  .cvref .cvtxt b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">AKI</div>
+    <div>
+      <h1>AKI楽天管理ツール</h1>
+      <p class="sub">商品登録（normal-item / shopList）</p>
+    </div>
+  </div>
+  <nav class="toolnav">
+    <a href="/">カテゴリ編集</a>
+    <a href="/image">COCOMOMO画像ダウンロード</a>
+    <a href="/item-edit">商品編集</a>
+    <a href="/normal-item" class="active">商品登録</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ① 入力 -->
+  <section class="card">
+    <div class="card-head">
+      <div><h2>① 入力ファイル・画像URL</h2><p>新品登録用CSV・商品ディレクトリ一覧・画像の置き場所を指定します。</p></div>
+      <div class="spacer"></div>
+      <span id="loadState" class="tag">未読み込み</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="field wide">
+          <label>normal-item_新品登録用.csv</label>
+          <input type="file" id="fileCsv" accept=".csv,text/csv">
+        </div>
+        <div class="field wide">
+          <label>商品ディレクトリ一覧（.xlsx / .csv）</label>
+          <input type="file" id="fileDir" accept=".xlsx,.csv">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1">
+          <label>画像を置くURL（カラー画像のベース）</label>
+          <input type="text" id="imageUrl" value="https://image.rakuten.co.jp/sljapan1/cabinet" style="min-width:0;width:100%">
+        </div>
+        <div class="field" style="flex:1">
+          <label>画像パス（商品フォルダ）</label>
+          <input type="text" id="basePath" placeholder="/07985602/sa10179" style="min-width:0;width:100%">
+        </div>
+        <div class="field sm">
+          <label>画像枚数</label>
+          <input type="number" id="imgCount" min="0" max="200" value="0">
+        </div>
+        <button class="btn" id="btnScan">枚数を自動判定</button>
+      </div>
+      <div id="loadMsg"></div>
+    </div>
+  </section>
+
+  <!-- ② 商品情報 -->
+  <section class="card">
+    <div class="card-head">
+      <div><h2>② 商品情報</h2><p>CSVから読み取った内容です。ジャンルIDはディレクトリ一覧から自動照合します。</p></div>
+    </div>
+    <div class="card-body">
+      <div class="kv" id="itemInfo"><div class="k">—</div><div class="v">CSVを読み込んでください</div></div>
+      <div class="row" style="margin-top:14px">
+        <div class="field wide">
+          <label>ジャンルID <span class="hint" id="genreHint"></span></label>
+          <select id="genreId"></select>
+        </div>
+        <div class="field sm"><label>販売価格</label><input type="text" id="price" placeholder="4960"></div>
+        <div class="field wide"><label>素材（サイズ画像を参考に入力）</label><input type="text" id="material" placeholder="ポリエステル95% ポリウレタン5%"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>JANコード</label><input type="text" id="jan" placeholder="4900000000000"></div>
+        <div class="field sm"><label>予約販売</label><input type="text" id="reserve" value="1"></div>
+        <div class="field"><label>予約商品入荷時期</label><input type="date" id="arrival"></div>
+        <div class="field">
+          <label>サイズ（カンマ区切り）</label>
+          <input type="text" id="sizes" placeholder="FREE / S,M,L" style="min-width:180px">
+        </div>
+      </div>
+      <p class="hint" style="margin:8px 0 0">サイズの XL は LL として出力します（属性「サイズ（S/M/L）」）。</p>
+    </div>
+  </section>
+
+  <!-- ③ 画像の割り当て -->
+  <section class="card">
+    <div class="card-head">
+      <div><h2>③ 画像の割り当て</h2><p>末尾から「全色比較 / 詳細 / カラーバリエーション / サイズ / 白背景」の順で自動割り当てします。必要に応じて修正してください。</p><p><b>カラーの並び順</b>はカラーバリエーション画像の掲載順に合わせてください（この順が「バリエーション1選択肢定義」と SKU 行の順になります）。行の <b>↑ ↓</b> またはドラッグで入れ替えできます。</p></div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnResetOrder" title="CSVのバリエーション1選択肢定義の順に戻す">CSV順に戻す</button>
+      <button class="btn" id="btnAuto">自動割り当て</button>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="field sm"><label>メイン</label><input type="number" id="imgMain" min="1"></div>
+        <div class="field sm"><label>全色比較</label><input type="number" id="imgAll" min="1"></div>
+        <div class="field"><label>詳細（カンマ区切り）</label><input type="text" id="imgDetail" placeholder="46" style="min-width:130px"></div>
+        <div class="field sm"><label>カラーバリエーション</label><input type="number" id="imgColorvar" min="1"></div>
+        <div class="field sm"><label>サイズ</label><input type="number" id="imgSize" min="1"></div>
+        <div class="field sm"><label>白背景</label><input type="number" id="imgWhite" min="1"></div>
+      </div>
+      <div class="table-wrap" style="margin-top:14px">
+        <table>
+          <thead>
+            <tr><th class="ord" title="カラーバリエーション画像の掲載順">順</th><th>カラー</th><th>代表カラー</th><th>画像範囲（開始 - 終了）</th><th class="num">枚数</th><th>SKU画像ファイル</th><th>SKUコード</th><th></th></tr>
+          </thead>
+          <tbody id="colorRows"><tr><td colspan="8" class="hint">CSVを読み込むとカラーが表示されます</td></tr></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field" style="flex:1">
+          <label>掲載順（カンマ / 矢印区切り）<span class="hint">カラーバリエーション画像の左上→右下</span></label>
+          <input type="text" id="colorOrderText" placeholder="アイボリー, 杢ベージュ, ライトグレー, ダークグレー, ダークブラウン, ブラック" style="min-width:0;width:100%">
+        </div>
+        <button class="btn primary" id="btnApplyOrder">この順に並べて保存</button>
+        <span id="orderMsg" class="hint"></span>
+      </div>
+      <div class="cvref">
+        <div class="cvbox">
+          <div class="hint" style="margin-bottom:6px">カラーバリエーション画像（並び順の基準）</div>
+          <div id="cvPreview"></div>
+        </div>
+        <div class="cvtxt" id="cvHint">
+          <p style="margin:0 0 6px">カラー行を <b>カラーバリエーション画像の掲載順（左上から右下）</b> に並べてください。</p>
+          <p style="margin:0">画像範囲（開始-終了）はカラーに付いたまま移動します。並び順は「バリエーション1選択肢定義」と SKU 行の順に反映されます。</p>
+        </div>
+      </div>
+      <div class="strip" id="strip"></div>
+    </div>
+  </section>
+
+  <!-- ④ プレビュー -->
+  <section class="card">
+    <div class="card-head">
+      <div><h2>④ プレビュー・ダウンロード</h2><p>生成して内容を確認し、normal-item と shopList のCSVを書き出します。</p></div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnPreview">生成してプレビュー</button>
+      <a class="btn" id="btnDlNormal" href="#" hidden>normal-item CSV</a>
+      <a class="btn" id="btnDlShop" href="#" hidden>shopList CSV</a>
+    </div>
+    <div class="card-body">
+      <div id="previewMsg"><p class="hint">まだ生成していません。</p></div>
+      <div class="stats" id="stats"></div>
+      <div class="table-wrap" id="previewWrap" hidden>
+        <table>
+          <thead><tr><th>SKU管理番号</th><th>カラー</th><th>サイズ</th><th class="num">販売価格</th><th>SKU画像パス</th></tr></thead>
+          <tbody id="previewRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  var els = {};
+  ["fileCsv","fileDir","imageUrl","basePath","imgCount","btnScan","loadMsg","loadState","itemInfo",
+   "genreId","genreHint","price","material","jan","reserve","arrival","sizes",
+   "imgMain","imgAll","imgDetail","imgColorvar","imgSize","imgWhite","btnAuto","btnResetOrder",
+   "colorOrderText","btnApplyOrder","orderMsg",
+   "colorRows","cvPreview","cvHint","strip","btnPreview","btnDlNormal","btnDlShop","previewMsg","stats","previewWrap","previewRows"
+  ].forEach(function (id) { els[id] = document.getElementById(id); });
+
+  var state = null;
+  var dragRow = null;
+
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", headers: { "Content-Type": "application/json" }, cache: "no-store" };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    return fetch(path, init).then(function (res) {
+      return res.text().then(function (t) {
+        var body = t ? JSON.parse(t) : {};
+        if (!res.ok) throw new Error(body.error || ("HTTP " + res.status));
+        return body;
+      });
+    });
+  }
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(",")[1] || ""); };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function msg(el, text, kind) {
+    el.innerHTML = text ? '<div class="banner ' + (kind || "info") + '">' + text + '</div>' : "";
+  }
+
+  // ---- 読み込み
+  function applyState(st) {
+    state = st;
+    els.loadState.textContent = st.csvName ? "読み込み済み" : "未読み込み";
+    els.loadState.className = "tag" + (st.csvName ? " ok" : "");
+    if (!st.csvName) return;
+
+    var kv = [
+      ["商品管理番号", st.itemNo], ["商品名", st.itemTitle], ["キャッチコピー", st.catch],
+      ["カラー", (st.colors || []).map(function (c) { return c.name; }).join(" / ")],
+      ["サイズ", (st.sizes || []).join(" / ")], ["現在のジャンルID", st.genreId || "(なし)"],
+      ["ディレクトリ一覧", st.dirName ? (st.dirName + "（" + st.dirRows + "件）") : "(未読み込み)"]
+    ];
+    els.itemInfo.innerHTML = kv.map(function (p) {
+      return '<div class="k">' + p[0] + '</div><div class="v">' + (p[1] || "—") + '</div>';
+    }).join("");
+
+    if (els.basePath.value === "") els.basePath.value = st.basePath || "";
+    if (els.price.value === "") els.price.value = st.price || "";
+    if (els.arrival.value === "") els.arrival.value = st.arrival || "";
+    els.sizes.value = (st.sizes || []).join(",");
+
+    // ジャンル
+    var opts = [];
+    var gm = st.genreMatch;
+    if (gm) {
+      els.genreHint.innerHTML = gm.how === "該当なし"
+        ? '<span class="tag ng">一致なし</span>'
+        : '<span class="tag ok">' + gm.how + "</span> " + (gm.match ? (gm.match.l1 + " &gt; " + gm.match.l2 + " &gt; " + gm.match.name) : "");
+      var seen = {};
+      (gm.candidates || []).forEach(function (c) {
+        if (seen[c.id + c.name]) return;
+        seen[c.id + c.name] = 1;
+        opts.push(c);
+      });
+    }
+    var cur = st.genreId || (gm && gm.match ? gm.match.id : "");
+    var html = '<option value="">（選択してください）</option>';
+    opts.forEach(function (c) {
+      html += '<option value="' + c.id + '"' + (String(c.id) === String(cur) ? " selected" : "") + ">" +
+        c.id + " — " + c.l2 + " &gt; " + c.name + "</option>";
+    });
+    if (cur && !opts.some(function (c) { return String(c.id) === String(cur); })) {
+      html += '<option value="' + cur + '" selected>' + cur + "（CSVの値）</option>";
+    }
+    els.genreId.innerHTML = html;
+
+    renderColors();
+    drawColorvar();
+    if ((st.colorOrder || []).length) applyColorOrder(st.colorOrder);
+    else syncOrderText();
+  }
+
+  function colorRows() {
+    return Array.prototype.map.call(els.colorRows.querySelectorAll("tr[data-i]"), function (tr) {
+      var start = tr.querySelector(".start").value;
+      var end = tr.querySelector(".end").value;
+      var images = [];
+      var s = parseInt(start, 10), e = parseInt(end, 10);
+      if (!isNaN(s) && !isNaN(e) && e >= s) { for (var i = s; i <= e; i++) images.push(i); }
+      return {
+        name: tr.dataset.name,
+        images: images,
+        skuImage: tr.querySelector(".sku").value.trim(),
+        code: tr.querySelector(".code").value.trim()
+      };
+    });
+  }
+
+  function renderColors() {
+    if (!state || !state.colors) return;
+    var colors = state.colors;
+    els.colorRows.innerHTML = colors.map(function (c, i) {
+      return '<tr data-i="' + i + '" data-name="' + c.name + '" draggable="true">' +
+        '<td class="ord">' + (i + 1) + "</td>" +
+        '<td><b>' + c.name + "</b>" + (c.exact ? "" : ' <span class="tag ng">表に無し</span>') + "</td>" +
+        '<td>' + c.rep_color + "（" + c.system + "）</td>" +
+        '<td><input type="number" class="start sm" style="width:64px"> – <input type="number" class="end" style="width:64px"></td>' +
+        '<td class="num cnt">0</td>' +
+        '<td><input type="text" class="sku" value="' + c.image + '.jpg" style="width:130px"></td>' +
+        '<td><input type="text" class="code" value="' + c.code + '" style="width:110px"></td>' +
+        '<td class="mvcell"><button type="button" class="btn mv" data-dir="-1" title="上へ">↑</button>' +
+        '<button type="button" class="btn mv" data-dir="1" title="下へ">↓</button></td>' +
+        "</tr>";
+    }).join("");
+
+    Array.prototype.forEach.call(els.colorRows.querySelectorAll("tr[data-i]"), function (tr) {
+      tr.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("input", function () { updateCounts(); drawStrip(); });
+      });
+      tr.addEventListener("dragstart", function (e) {
+        if (e.target && e.target.tagName === "INPUT") { e.preventDefault(); return; }
+        dragRow = tr;
+        tr.classList.add("dragging");
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", tr.dataset.name); } catch (_) {} }
+      });
+      tr.addEventListener("dragend", function () { tr.classList.remove("dragging"); dragRow = null; });
+      tr.addEventListener("dragover", function (e) { if (dragRow && dragRow !== tr) e.preventDefault(); });
+      tr.addEventListener("drop", function (e) {
+        e.preventDefault();
+        if (!dragRow || dragRow === tr) return;
+        var rows = colorRowEls();
+        var from = rows.indexOf(dragRow), to = rows.indexOf(tr);
+        if (from < 0 || to < 0) return;
+        if (from < to) els.colorRows.insertBefore(dragRow, tr.nextSibling);
+        else els.colorRows.insertBefore(dragRow, tr);
+        renumberColors();
+        updateCounts(); drawStrip(); syncOrderText();
+      });
+    });
+    renumberColors();
+    autoAssign();
+  }
+
+  function colorRowEls() {
+    return Array.prototype.slice.call(els.colorRows.querySelectorAll("tr[data-i]"));
+  }
+
+  function renumberColors() {
+    var rows = colorRowEls();
+    rows.forEach(function (tr, i) {
+      tr.dataset.i = i;
+      tr.querySelector(".ord").textContent = i + 1;
+      tr.querySelectorAll(".mv").forEach(function (b) {
+        var d = parseInt(b.dataset.dir, 10);
+        b.disabled = (d < 0 && i === 0) || (d > 0 && i === rows.length - 1);
+      });
+    });
+  }
+
+  function moveColor(tr, dir) {
+    var rows = colorRowEls();
+    var i = rows.indexOf(tr), j = i + dir;
+    if (i < 0 || j < 0 || j >= rows.length) return;
+    if (dir < 0) els.colorRows.insertBefore(tr, rows[j]);
+    else els.colorRows.insertBefore(rows[j], tr);
+    renumberColors();
+    updateCounts();
+    drawStrip();
+    syncOrderText();
+  }
+
+  function resetColorOrder() {
+    if (!state || !state.colors) return;
+    var order = {};
+    state.colors.forEach(function (c, i) { order[c.name] = i; });
+    colorRowEls()
+      .sort(function (a, b) { return (order[a.dataset.name] || 0) - (order[b.dataset.name] || 0); })
+      .forEach(function (tr) { els.colorRows.appendChild(tr); });
+    renumberColors();
+    updateCounts();
+    drawStrip();
+    syncOrderText();
+  }
+
+  function currentColorOrder() {
+    return colorRowEls().map(function (tr) { return tr.dataset.name; });
+  }
+
+  function syncOrderText() {
+    els.colorOrderText.value = currentColorOrder().join(", ");
+  }
+
+  function parseColorOrder(text) {
+    return String(text || "")
+      .split(/[,，、|\/→\n]+|\s*->\s*/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
+  function applyColorOrder(names) {
+    if (!state || !state.colors || !names || !names.length) return;
+    var rank = {};
+    names.forEach(function (n, i) { if (!Object.prototype.hasOwnProperty.call(rank, n)) rank[n] = i; });
+    var rows = colorRowEls();
+    rows.slice().sort(function (a, b) {
+      var ra = Object.prototype.hasOwnProperty.call(rank, a.dataset.name) ? rank[a.dataset.name] : 9999;
+      var rb = Object.prototype.hasOwnProperty.call(rank, b.dataset.name) ? rank[b.dataset.name] : 9999;
+      return ra - rb;
+    }).forEach(function (tr) { els.colorRows.appendChild(tr); });
+    renumberColors();
+    updateCounts();
+    drawStrip();
+    syncOrderText();
+  }
+
+  function drawColorvar() {
+    if (!els.cvPreview) return;
+    var n = parseInt(els.imgColorvar.value, 10);
+    if (!n) { els.cvPreview.innerHTML = '<p class="hint">「カラーバリエーション」の画像番号を入力してください。</p>'; return; }
+    var base = (els.imageUrl.value || "").trim().replace(/\/$/, "") + (els.basePath.value || "").trim().replace(/\/$/, "");
+    var src = base + "/" + n + ".jpg";
+    var a = document.createElement("a");
+    a.href = src;
+    a.target = "_blank";
+    a.rel = "noopener";
+    var img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = "カラーバリエーション画像 " + n;
+    img.src = src;
+    // 未アップロード等で表示できない場合はローカル画像（img/aki01/akipop/sljapan1/{商品管理番号}）に切り替える
+    img.onerror = function () {
+      img.onerror = null;
+      var itemNo = state && state.itemNo ? state.itemNo : "";
+      if (!itemNo) return;
+      img.src = "/api/normal-item/local-image?itemNo=" + encodeURIComponent(itemNo) + "&n=" + n;
+    };
+    a.appendChild(img);
+    els.cvPreview.innerHTML = "";
+    els.cvPreview.appendChild(a);
+  }
+
+  function updateCounts() {
+    Array.prototype.forEach.call(els.colorRows.querySelectorAll("tr[data-i]"), function (tr) {
+      var s = parseInt(tr.querySelector(".start").value, 10);
+      var e = parseInt(tr.querySelector(".end").value, 10);
+      var n = (!isNaN(s) && !isNaN(e) && e >= s) ? (e - s + 1) : 0;
+      tr.querySelector(".cnt").textContent = n;
+    });
+  }
+
+  function setRangeEl(tr, images) {
+    if (!tr) return;
+    tr.querySelector(".start").value = images.length ? images[0] : "";
+    tr.querySelector(".end").value = images.length ? images[images.length - 1] : "";
+  }
+
+  function colorRowByName(name) {
+    var rows = colorRowEls();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].dataset.name === name) return rows[i];
+    }
+    return null;
+  }
+
+  function autoAssign() {
+    var n = parseInt(els.imgCount.value, 10) || 0;
+    var nc = state && state.colors ? state.colors.length : 0;
+    if (n < 6) { updateCounts(); drawStrip(); drawColorvar(); return; }
+    els.imgWhite.value = n;
+    els.imgSize.value = n - 1;
+    els.imgColorvar.value = n - 2;
+    els.imgDetail.value = (n - 3);
+    els.imgAll.value = n - 4;
+    els.imgMain.value = 1;
+    var start = 2, end = n - 5, total = end - start + 1;
+    if (total > 0 && nc > 0) {
+      // 画像範囲は CSV（＝元のカラー順）に沿って割り当て、カラー名で行に付ける。
+      // 行をカラーバリエーション順に入れ替えても範囲はカラーに追従する。
+      var csvNames = state.colors.map(function (c) { return c.name; });
+      var base = Math.floor(total / nc), rem = total % nc, cur = start;
+      for (var i = 0; i < nc; i++) {
+        var k = base + (i < rem ? 1 : 0);
+        setRangeEl(colorRowByName(csvNames[i]), k > 0 ? range(cur, cur + k - 1) : []);
+        cur += k;
+      }
+    }
+    updateCounts();
+    drawStrip();
+    drawColorvar();
+  }
+
+  function range(a, b) { var r = []; for (var i = a; i <= b; i++) r.push(i); return r; }
+
+  function roles() {
+    var m = {};
+    var single = { main: els.imgMain.value, all: els.imgAll.value, colorvar: els.imgColorvar.value,
+                   size: els.imgSize.value, white: els.imgWhite.value };
+    Object.keys(single).forEach(function (k) { if (single[k]) m[single[k]] = k; });
+    String(els.imgDetail.value || "").split(",").forEach(function (x) {
+      x = x.trim(); if (x) m[x] = "detail";
+    });
+    colorRows().forEach(function (c) { c.images.forEach(function (n) { if (!m[n]) m[n] = "color"; }); });
+    return m;
+  }
+
+  function drawStrip() {
+    var n = parseInt(els.imgCount.value, 10) || 0;
+    if (!n) { els.strip.innerHTML = ""; return; }
+    var base = (els.imageUrl.value || "").replace(/\/$/, "") + (els.basePath.value || "").replace(/\/$/, "");
+    var m = roles();
+    var html = "";
+    for (var i = 1; i <= Math.min(n, 80); i++) {
+      var cls = m[i] || "";
+      html += '<div class="thumb ' + cls + '"><img loading="lazy" src="' + base + "/" + i + '.jpg" alt="">' + i + "</div>";
+    }
+    els.strip.innerHTML = html;
+  }
+
+  // ---- 生成
+  function settings() {
+    return {
+      imageUrl: els.imageUrl.value.trim(),
+      basePath: els.basePath.value.trim(),
+      itemNo: state ? state.itemNo : "",
+      count: parseInt(els.imgCount.value, 10) || 0,
+      main: parseInt(els.imgMain.value, 10) || null,
+      all: parseInt(els.imgAll.value, 10) || null,
+      colorvar: parseInt(els.imgColorvar.value, 10) || null,
+      size: parseInt(els.imgSize.value, 10) || null,
+      white: parseInt(els.imgWhite.value, 10) || null,
+      detail: String(els.imgDetail.value || "").split(",").map(function (x) { return parseInt(x, 10); })
+        .filter(function (x) { return !isNaN(x); }),
+      colors: colorRows(),
+      sizes: String(els.sizes.value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+      price: els.price.value.trim(),
+      genreId: els.genreId.value,
+      material: els.material.value.trim(),
+      jan: els.jan.value.trim(),
+      reserve: els.reserve.value.trim(),
+      arrival: els.arrival.value
+    };
+  }
+
+  function preview() {
+    msg(els.previewMsg, "生成中…", "info");
+    return api("/api/normal-item/preview", { method: "POST", body: settings() })
+      .then(function (res) {
+        els.btnDlNormal.hidden = false;
+        els.btnDlShop.hidden = false;
+        els.btnDlNormal.href = "/api/normal-item/export.csv?kind=normal";
+        els.btnDlShop.href = "/api/normal-item/export.csv?kind=shoplist";
+
+        var s = res.summary;
+        msg(els.previewMsg, '<span class="t">生成しました</span>（' + res.builtAt + "）" +
+          ((res.warnings && res.warnings.length) ? "<br>警告: " + res.warnings.join(" / ") : ""), "ok");
+
+        els.stats.innerHTML = [
+          ["画像総数", s.all_images], ["商品画像", s.item_images + " 枚"], ["SP説明文", s.sp_images + " 枚"],
+          ["SKU", s.sku_rows + " 件"], ["カラー", s.colors], ["サイズ", s.sizes.join("/")]
+        ].map(function (p) {
+          return '<div class="stat"><b>' + p[1] + "</b><span>" + p[0] + "</span></div>";
+        }).join("");
+
+        var rep = (s.rep_colors || []).map(function (c) {
+          return '<span class="tag">' + c.color + " → " + c.rep_color + "</span>";
+        }).join(" ");
+        if (rep) els.previewMsg.innerHTML += '<p class="hint">代表カラー: ' + rep + "</p>";
+        els.previewMsg.innerHTML += '<p class="hint">商品画像: ' + s.item_images_list.join(", ") + "</p>";
+        els.previewMsg.innerHTML += '<p class="hint">SP説明文: ' + s.sp_images_list.join(", ") + "</p>";
+
+        els.previewWrap.hidden = false;
+        els.previewRows.innerHTML = res.preview.map(function (r) {
+          return "<tr><td><code>" + r.sku + "</code></td><td>" + r.color + "</td><td>" + r.size +
+            '</td><td class="num">' + r.price + "</td><td>" + r.skuImage + "</td></tr>";
+        }).join("");
+        return res;
+      })
+      .catch(function (e) { msg(els.previewMsg, e.message, "ng"); els.btnDlNormal.hidden = els.btnDlShop.hidden = true; });
+  }
+
+  // ---- イベント
+  els.fileCsv.addEventListener("change", function () {
+    var f = els.fileCsv.files[0];
+    if (!f) return;
+    msg(els.loadMsg, "読み込み中…", "info");
+    readFile(f).then(function (b64) {
+      return api("/api/normal-item/load", { method: "POST", body: { kind: "csv", name: f.name, data: b64 } });
+    }).then(function (res) {
+      msg(els.loadMsg, "CSVを読み込みました（" + res.rows + "行 / " + res.encoding + "）", "ok");
+      els.imageUrl.value = res.state.imageUrl || els.imageUrl.value;
+      applyState(res.state);
+      scan();
+    }).catch(function (e) { msg(els.loadMsg, e.message, "ng"); });
+  });
+
+  els.fileDir.addEventListener("change", function () {
+    var f = els.fileDir.files[0];
+    if (!f) return;
+    msg(els.loadMsg, "ディレクトリ一覧を読み込み中…", "info");
+    readFile(f).then(function (b64) {
+      return api("/api/normal-item/load", { method: "POST", body: { kind: "dir", name: f.name, data: b64 } });
+    }).then(function (res) {
+      msg(els.loadMsg, "ディレクトリ一覧を読み込みました（" + res.rows + "件）", "ok");
+      applyState(res.state);
+    }).catch(function (e) { msg(els.loadMsg, e.message, "ng"); });
+  });
+
+  function scan() {
+    if (!state || !state.itemNo) return;
+    return api("/api/normal-item/images?itemNo=" + encodeURIComponent(state.itemNo))
+      .then(function (r) {
+        if (r.local && r.count) {
+          els.imgCount.value = r.count;
+          msg(els.loadMsg, "ローカル画像を検出: " + r.folder + "（" + r.count + "枚）", "ok");
+        }
+        autoAssign();
+      }).catch(function () {});
+  }
+
+  els.btnScan.addEventListener("click", scan);
+  els.btnAuto.addEventListener("click", autoAssign);
+  els.btnResetOrder.addEventListener("click", resetColorOrder);
+  els.btnApplyOrder.addEventListener("click", function () {
+    var names = parseColorOrder(els.colorOrderText.value);
+    if (!names.length) { els.orderMsg.textContent = "掲載順を入力してください"; return; }
+    applyColorOrder(names);
+    els.orderMsg.textContent = "";
+    if (!state || !state.itemNo) return;
+    api("/api/normal-item/color-order", { method: "POST", body: { itemNo: state.itemNo, order: currentColorOrder() } })
+      .then(function () { els.orderMsg.textContent = "保存しました（次回読み込み時から自動で適用）"; })
+      .catch(function (e) { els.orderMsg.textContent = e.message; });
+  });
+  els.btnPreview.addEventListener("click", preview);
+  els.colorRows.addEventListener("click", function (e) {
+    var b = e.target.closest(".mv");
+    if (!b) return;
+    var tr = b.closest("tr[data-i]");
+    if (tr) moveColor(tr, parseInt(b.dataset.dir, 10));
+  });
+  ["imageUrl", "basePath"].forEach(function (k) {
+    els[k].addEventListener("change", drawStrip);
+    els[k].addEventListener("input", drawColorvar);
+  });
+  els.imgCount.addEventListener("change", autoAssign);
+  ["imgMain","imgAll","imgDetail","imgColorvar","imgSize","imgWhite"].forEach(function (k) {
+    els[k].addEventListener("input", drawStrip);
+  });
+  els.imgColorvar.addEventListener("input", drawColorvar);
+
+  // 起動時
+  api("/api/normal-item/state").then(function (st) {
+    applyState(st);
+    if (st.csvName) { els.imgCount.value = 0; }
+    drawColorvar();
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 """
 AKI楽天管理ツール（ローカルWebアプリ）
 
-  python3 aki_tool/server.py
+  python3 aki_tools/server.py
   → ブラウザで http://127.0.0.1:8765 を開く
 
 収録ツール
@@ -56,7 +56,7 @@ from openpyxl.utils import get_column_letter
 
 sys.dont_write_bytecode = True
 
-TOOL_DIR = Path(__file__).resolve().parent  # aki-work/aki_tool
+TOOL_DIR = Path(__file__).resolve().parent  # aki-work/aki_tools
 ROOT = TOOL_DIR.parent                     # aki-work
 CAT_DIR = ROOT / "category"                  # カテゴリデータは category に置く
 
@@ -68,7 +68,9 @@ BAK = CAT_DIR / "bak"
 INDEX = TOOL_DIR / "index.html"
 IMAGE_HTML = TOOL_DIR / "image.html"
 ITEM_EDIT_HTML = TOOL_DIR / "item-edit.html"
+NORMAL_ITEM_HTML = TOOL_DIR / "normal-item.html"
 SCRIPT = ROOT / "script" / "expand-item-cat-aki-categories.py"
+NORMAL_ITEM_SCRIPT = ROOT / "script" / "build-normal-item-csv.py"
 IMAGE_SCRIPT = ROOT / "script" / "download-item-images-sljapan1.py"
 ITEM_EDIT_SCRIPT = ROOT / "script" / "edit-item-name-coupon.py"
 CREDENTIALS = TOOL_DIR / "rakuten-api.json"
@@ -169,6 +171,36 @@ try:
 except RuntimeError as e:
     IE = None
     sys.stderr.write("[WARN] %s（商品編集ツールは利用できません）\n" % e)
+
+
+def load_normal_item_module():
+    if not NORMAL_ITEM_SCRIPT.exists():
+        raise RuntimeError("商品登録スクリプトが見つかりません: %s" % NORMAL_ITEM_SCRIPT)
+    spec = importlib.util.spec_from_file_location(
+        "build_normal_item_csv", str(NORMAL_ITEM_SCRIPT)
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+try:
+    NI = load_normal_item_module()
+except Exception as e:  # noqa: BLE001
+    NI = None
+    sys.stderr.write("[WARN] %s（商品登録ツールは利用できません）\n" % e)
+
+# 商品登録ツールの状態（画面から読み込んだCSV / ディレクトリ一覧）
+_normal_item = {
+    "csv_name": None,
+    "header": None,
+    "item_row": None,
+    "dir_name": None,
+    "dir_rows": [],
+    "built": None,
+    "built_at": None,
+}
+NORMAL_ITEM_LOCK = threading.Lock()
 
 ITEM_EDIT_JOB = {
     "running": False,
@@ -2059,6 +2091,280 @@ def apply_item_price_api(manages=None):
     }
 
 
+# ---------------------------------------------------------------- 商品登録ツール
+NI_IMAGE_URL_DEFAULT = "https://image.rakuten.co.jp/sljapan1/cabinet"
+NI_COLOR_ORDER_FILE = TOOL_DIR / "color-order.json"
+
+
+def ni_load_color_orders():
+    """商品管理番号ごとのカラー掲載順（バリエーション1選択肢定義の順）を読み込む"""
+    try:
+        data = json.loads(NI_COLOR_ORDER_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def ni_save_color_order(body):
+    item_no = str(body.get("itemNo") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", item_no):
+        raise ApiError(400, "商品管理番号が不正です。")
+    cleaned = [str(x).strip() for x in (body.get("order") or []) if str(x).strip()]
+    with NORMAL_ITEM_LOCK:
+        orders = ni_load_color_orders()
+        if cleaned:
+            orders[item_no] = cleaned
+        else:
+            orders.pop(item_no, None)
+        try:
+            NI_COLOR_ORDER_FILE.write_text(
+                json.dumps(orders, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as e:
+            raise ApiError(500, "並び順を保存できませんでした: %s" % e)
+    return {"ok": True, "itemNo": item_no, "order": cleaned}
+
+
+def ni_require():
+    if NI is None:
+        raise ApiError(500, "商品登録スクリプトを読み込めませんでした（script/build-normal-item-csv.py）")
+
+
+def ni_get(name):
+    st = _normal_item
+    h = st["header"] or []
+    if name in h:
+        return st["item_row"][h.index(name)]
+    return ""
+
+
+def ni_state_payload():
+    st = _normal_item
+    payload = {
+        "csvName": st["csv_name"],
+        "dirName": st["dir_name"],
+        "dirRows": len(st["dir_rows"]),
+        "imageUrl": NI_IMAGE_URL_DEFAULT,
+        "arrival": NI.default_arrival() if NI else "",
+        "colorOrder": [],
+    }
+    if not st["header"] or NI is None:
+        return payload
+
+    colors = [c for c in (ni_get("バリエーション1選択肢定義") or "").split("|") if c.strip()]
+    sizes = [c for c in (ni_get("バリエーション2選択肢定義") or "").split("|") if c.strip()]
+    price = ni_get("販売価格")
+    if not price:
+        hi = st["header"].index("販売価格") if "販売価格" in st["header"] else -1
+        for r in st["rows"][1:]:
+            if hi >= 0 and hi < len(r) and r[hi].strip():
+                price = r[hi].strip()
+                break
+
+    base = "/07985602/%s" % (ni_get("商品管理番号（商品URL）") or "")
+    if st["header"] and "商品画像パス1" in st["header"]:
+        p1 = ni_get("商品画像パス1")
+        if p1:
+            base = p1.rsplit("/", 1)[0]
+
+    payload.update(
+        {
+            "itemNo": ni_get("商品管理番号（商品URL）"),
+            "itemTitle": ni_get("商品名"),
+            "catch": ni_get("キャッチコピー"),
+            "genreId": ni_get("ジャンルID"),
+            "price": price,
+            "basePath": base,
+            "colors": [dict(NI.color_info(c), name=c) for c in colors],
+            "colorOrder": ni_load_color_orders().get(ni_get("商品管理番号（商品URL）") or "", []),
+            "sizes": sizes or ["FREE"],
+            "imageCount": 0,
+        }
+    )
+    # ジャンル候補
+    keyword = payload["catch"] or ""
+    if keyword and st["dir_rows"]:
+        g = NI.match_genre(keyword, st["dir_rows"])
+        payload["genreMatch"] = {
+            "how": g["how"],
+            "match": g["match"],
+            "candidates": g["candidates"][:30],
+        }
+    return payload
+
+
+def ni_load_csv(body):
+    ni_require()
+    name = os.path.basename(str(body.get("name") or "normal-item_新品登録用.csv"))
+    try:
+        raw = base64.b64decode(body.get("data") or "", validate=False)
+    except (binascii.Error, ValueError):
+        raise ApiError(400, "ファイルを読み取れませんでした。")
+    if not raw:
+        raise ApiError(400, "ファイルが空です。")
+    if len(raw) > UPLOAD_MAX:
+        raise ApiError(413, "ファイルが大きすぎます（32MBまで）。")
+    try:
+        rows, enc = NI.read_csv_bytes(raw)
+    except ValueError as e:
+        raise ApiError(400, str(e))
+    if len(rows) < 2:
+        raise ApiError(400, "商品行がありません。")
+    with NORMAL_ITEM_LOCK:
+        _normal_item.update(
+            {
+                "csv_name": name,
+                "header": rows[0],
+                "rows": rows,
+                "item_row": rows[1],
+                "built": None,
+            }
+        )
+    return {"ok": True, "encoding": enc, "rows": len(rows) - 1, "state": ni_state_payload()}
+
+
+def ni_load_dir(body):
+    ni_require()
+    name = os.path.basename(str(body.get("name") or "商品ディレクトリ一覧.xlsx"))
+    try:
+        raw = base64.b64decode(body.get("data") or "", validate=False)
+    except (binascii.Error, ValueError):
+        raise ApiError(400, "ファイルを読み取れませんでした。")
+    if not raw:
+        raise ApiError(400, "ファイルが空です。")
+    try:
+        index = NI.load_directory_index(raw, name)
+    except Exception as e:  # noqa: BLE001
+        raise ApiError(400, "ディレクトリ一覧を読み取れませんでした: %s" % e)
+    if not index:
+        raise ApiError(400, "ディレクトリ一覧に有効な行がありません。")
+    with NORMAL_ITEM_LOCK:
+        _normal_item.update({"dir_name": name, "dir_rows": index})
+    return {"ok": True, "rows": len(index), "state": ni_state_payload()}
+
+
+def ni_spec(body):
+    """画面の設定 → build() 用 spec"""
+    st = _normal_item
+    if not st["header"]:
+        raise ApiError(400, "先に normal-item CSV を読み込んでください。")
+    colors = []
+    for c in body.get("colors") or []:
+        colors.append(
+            {
+                "name": str(c.get("name") or ""),
+                "images": [int(x) for x in (c.get("images") or [])],
+                "skuImage": str(c.get("skuImage") or ""),
+                "code": str(c.get("code") or ""),
+            }
+        )
+    count = int(body.get("count") or 0)
+    images = {
+        "main": body.get("main") or None,
+        "all": body.get("all") or None,
+        "colorvar": body.get("colorvar") or None,
+        "detail": [x for x in (body.get("detail") or []) if x],
+        "size": body.get("size") or None,
+        "white": body.get("white") or None,
+        "all_numbers": list(range(1, count + 1)),
+    }
+    return {
+        "header": st["header"],
+        "item_row": st["item_row"],
+        "source_rows": st["rows"][1:] if st.get("rows") else [],
+        "item_no": str(body.get("itemNo") or ni_get("商品管理番号（商品URL）")),
+        "base_path": str(body.get("basePath") or ""),
+        "image_url": str(body.get("imageUrl") or NI_IMAGE_URL_DEFAULT),
+        "images": images,
+        "colors": colors,
+        "sizes": [str(s) for s in (body.get("sizes") or ["FREE"])],
+        "price": str(body.get("price") or ""),
+        "genre_id": str(body.get("genreId") or ""),
+        "material": str(body.get("material") or ""),
+        "jan": str(body.get("jan") or ""),
+        "reserve": str(body.get("reserve") or "1"),
+        "arrival": str(body.get("arrival") or ""),
+    }
+
+
+def ni_build(body):
+    ni_require()
+    built = NI.build(ni_spec(body))
+    preview = []
+    idx = {h: i for i, h in enumerate(built["normal"]["header"])}
+    for r in built["normal"]["rows"]:
+        sku = r[idx["SKU管理番号"]] if "SKU管理番号" in idx else ""
+        if not str(sku).strip():
+            continue
+        preview.append(
+            {
+                "sku": sku,
+                "color": r[idx["バリエーション項目選択肢1"]] if "バリエーション項目選択肢1" in idx else "",
+                "size": r[idx["バリエーション項目選択肢2"]] if "バリエーション項目選択肢2" in idx else "",
+                "price": r[idx["販売価格"]] if "販売価格" in idx else "",
+                "skuImage": r[idx["SKU画像パス"]] if "SKU画像パス" in idx else "",
+            }
+        )
+        if len(preview) >= 12:
+            break
+    with NORMAL_ITEM_LOCK:
+        _normal_item["built"] = built
+        _normal_item["built_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return {
+        "ok": True,
+        "summary": built["summary"],
+        "warnings": built["warnings"],
+        "preview": preview,
+        "builtAt": _normal_item["built_at"],
+    }
+
+
+def ni_local_images(item_no):
+    """ローカルにダウンロード済みの画像から枚数を推定"""
+    numbers = []
+    folder = None
+    if item_no:
+        cand = ROOT / "img" / "aki01" / "akipop" / "sljapan1" / item_no
+        if cand.is_dir():
+            folder = cand
+            for p in cand.iterdir():
+                if p.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                    try:
+                        numbers.append(int(p.stem))
+                    except ValueError:
+                        continue
+    numbers.sort()
+    return {
+        "itemNo": item_no,
+        "local": bool(folder),
+        "folder": str(folder) if folder else "",
+        "count": (max(numbers) if numbers else 0),
+        "numbers": numbers,
+    }
+
+
+NI_EXPORT_KINDS = {    "normal": ("normal", "normal-item"),
+    "shoplist": ("shoplist", "normal-item-shopList"),
+}
+
+
+def ni_export(kind):
+    ni_require()
+    if kind not in NI_EXPORT_KINDS:
+        raise ApiError(400, "出力種別が不正です。")
+    with NORMAL_ITEM_LOCK:
+        built = _normal_item.get("built")
+    if not built:
+        raise ApiError(400, "先にプレビューを実行してください。")
+    key, prefix = NI_EXPORT_KINDS[kind]
+    body = NI.write_csv_bytes([built[key]["header"]] + built[key]["rows"])
+    item_no = built["summary"].get("item_no") or "item"
+    stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    name = "%s_%s_%s.csv" % (prefix, item_no, stamp)
+    return body, name
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "AkiAdmin/1.0"
 
@@ -2147,6 +2453,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+                return None
+            if path == "/api/normal-item/state":
+                return self.send_json(ni_state_payload())
+            if path == "/api/normal-item/images":
+                item_no = (query.get("itemNo") or [""])[0].strip()
+                return self.send_json(ni_local_images(item_no))
+            if path == "/api/normal-item/local-image":
+                item_no = (query.get("itemNo") or [""])[0].strip()
+                try:
+                    number = int((query.get("n") or ["0"])[0])
+                except ValueError:
+                    number = 0
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", item_no or "") or number <= 0:
+                    raise ApiError(400, "パラメータが不正です。")
+                folder = ROOT / "img" / "aki01" / "akipop" / "sljapan1" / item_no
+                for ext, ctype in ((".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".png", "image/png")):
+                    target = folder / ("%d%s" % (number, ext))
+                    if target.is_file():
+                        return self.send_file(target, ctype)
+                return self.send_json({"error": "ローカル画像がありません"}, 404)
+            if path == "/api/normal-item/export.csv":
+                kind = (query.get("kind") or ["normal"])[0]
+                payload, name = ni_export(kind)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=Shift_JIS")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header(
+                    "Content-Disposition",
+                    'attachment; filename="item.csv"; filename*=UTF-8\'\'%s' % quote(name),
+                )
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
                 return None
             if path == "/api/mapping":
                 return self.send_json({"rows": get_data()["mapping_rows"]})
@@ -2316,6 +2655,27 @@ class Handler(BaseHTTPRequestHandler):
                 fetch_item_categories(force=bool(body.get("force")), shop="sljapan1")
             )
 
+        if method == "POST" and path == "/api/normal-item/load":
+            body = self.read_json()
+            kind = str(body.get("kind") or "csv")
+            if kind == "dir":
+                return self.send_json(ni_load_dir(body))
+            return self.send_json(ni_load_csv(body))
+
+        if method == "POST" and path == "/api/normal-item/preview":
+            return self.send_json(ni_build(self.read_json()))
+
+        if method == "POST" and path == "/api/normal-item/color-order":
+            return self.send_json(ni_save_color_order(self.read_json()))
+
+        if method == "POST" and path == "/api/normal-item/reset":
+            with NORMAL_ITEM_LOCK:
+                _normal_item.update(
+                    {"csv_name": None, "header": None, "item_row": None,
+                     "dir_name": None, "dir_rows": [], "built": None}
+                )
+            return self.send_json({"ok": True, "state": ni_state_payload()})
+
         if method == "POST" and path == "/api/item-edit/run":
             body = self.read_json()
             if IE is None:
@@ -2463,6 +2823,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(ITEM_EDIT_HTML, "text/html; charset=utf-8")
             except OSError:
                 return self.send_json({"error": "item-edit.html が見つかりません"}, 500)
+        if path in ("/normal-item", "/normal-item.html"):
+            try:
+                return self.send_file(NORMAL_ITEM_HTML, "text/html; charset=utf-8")
+            except OSError:
+                return self.send_json({"error": "normal-item.html が見つかりません"}, 500)
         if path == "/favicon.ico":
             self.send_response(204)
             self.end_headers()
